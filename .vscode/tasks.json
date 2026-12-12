@@ -1,0 +1,25 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Cargo: run Pods",
+      "type": "shell",
+      "command": "cargo run",
+      "isBackground": false,
+      "problemMatcher": []
+    },
+    {
+      "label": "Cargo: check workspace",
+      "type": "shell",
+      "command": "cargo check --workspace",
+      "group": "build",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Cargo: format check",
+      "type": "shell",
+      "command": "cargo fmt --all -- --check",
+      "problemMatcher": []
+    }
+  ]
+}

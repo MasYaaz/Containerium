@@ -1,0 +1,6 @@
+/target/
+/build/
+/_build/
+/builddir/
+/vendor/
+__pycache__/

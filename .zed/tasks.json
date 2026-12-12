@@ -1,0 +1,20 @@
+[
+  {
+    "label": "Cargo: run Pods",
+    "command": "cargo run",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "Cargo: check workspace",
+    "command": "cargo check --workspace",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "Cargo: format check",
+    "command": "cargo fmt --all -- --check",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false
+  }
+]

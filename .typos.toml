@@ -1,0 +1,6 @@
+[type.svg]
+extend-glob = ["*.svg"]
+check-file = false
+
+[default]
+extend-ignore-re = ["(?s)(#|//)\\s*spellchecker:off.*?\\n\\s*(#|//)\\s*spellchecker:on"]

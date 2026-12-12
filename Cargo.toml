@@ -1,0 +1,12 @@
+[workspace]
+members = [
+    "crates/pods-engine",
+    "crates/pods-core",
+    "crates/pods-gpui",
+]
+default-members = ["crates/pods-gpui"]
+resolver = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1

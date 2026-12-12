@@ -1,0 +1,9 @@
+{
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/target/**": true,
+    "**/node_modules/**": true
+  },
+  "rust-analyzer.showUnlinkedFileNotification": false
+}

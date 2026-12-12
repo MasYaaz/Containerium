@@ -1,0 +1,24 @@
+[package]
+name = "pods-engine"
+version = "3.3.0"
+authors = ["Marcus Behrendt <marcus.behrendt.86@gmail.com>"]
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+async-stream = "0.3"
+bollard = { version = "0.21", features = ["ssh", "ssl"] }
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+futures = { version = "0.3", default-features = false, features = ["std"] }
+http-body-util = "0.1"
+log = "0.4"
+names = { version = "0.14", default-features = false }
+podman-api = { version = "0.11", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+smart-default = "0.7"
+tar = { version = "0.4", default-features = false }
+tokio = { version = "1", features = ["fs", "io-util", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["compat"] }
