@@ -522,11 +522,19 @@ pub fn format_bytes(bytes: u64) -> String {
 }
 
 pub fn container_status_tag(status: ContainerStatus) -> Tag {
-    let label = status.to_string();
+    let label = match status {
+        ContainerStatus::Running => gettext("Menyala"),
+        ContainerStatus::Dead | ContainerStatus::Exited | ContainerStatus::Stopped => {
+            gettext("Mati")
+        }
+        _ => status.to_string(),
+    };
     match status {
         ContainerStatus::Running => Tag::success().small().child(label),
         ContainerStatus::Paused => Tag::warning().small().child(label),
-        ContainerStatus::Dead | ContainerStatus::Exited => Tag::danger().small().child(label),
+        ContainerStatus::Dead | ContainerStatus::Exited | ContainerStatus::Stopped => {
+            Tag::danger().small().child(label)
+        }
         _ if status.is_transition() => Tag::info().small().child(label),
         _ => Tag::secondary().small().child(label),
     }
@@ -666,6 +674,8 @@ fn render_container_grid<V: Render>(
                                     .text_xs()
                                     .text_color(muted_fg)
                                     .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
                                     .child(SharedString::from(image)),
                             )
                             .child({
@@ -1248,13 +1258,19 @@ pub fn render_containers_panel<V: Render>(
                                                     )
                                                     .child(container_status_tag(status)),
                                             )
-                                            .child(div().text_xs().text_color(muted_fg).child(
-                                                SharedString::from(format!(
-                                                    "{} • {}",
-                                                    image,
-                                                    short_id(&cid)
-                                                )),
-                                            )),
+                                            .child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(muted_fg)
+                                                    .overflow_hidden()
+                                                    .whitespace_nowrap()
+                                                    .text_ellipsis()
+                                                    .child(SharedString::from(format!(
+                                                        "{} • {}",
+                                                        image,
+                                                        short_id(&cid)
+                                                    ))),
+                                            ),
                                     )
                                     .child(
                                         h_flex()

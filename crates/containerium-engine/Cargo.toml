@@ -1,7 +1,7 @@
 [package]
-name = "pods-engine"
-version = "3.3.0"
-authors = ["Marcus Behrendt <marcus.behrendt.86@gmail.com>"]
+name = "containerium-engine"
+version = "0.0.1"
+authors = ["Aflah Mahdi Yazdi"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 

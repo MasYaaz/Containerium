@@ -1,6 +1,6 @@
 # Peta Fitur Containerium
 
-Dokumen ini merangkum fitur yang tersedia pada aplikasi desktop Containerium saat ini. Isinya mengikuti implementasi GPUI di `crates/pods-gpui`, model dan preferensi di `crates/pods-core`, serta adapter Docker/Podman di `crates/pods-engine`.
+Dokumen ini merangkum fitur yang tersedia pada aplikasi desktop Containerium saat ini. Isinya mengikuti implementasi GPUI di `crates/containerium-gpui`, model dan preferensi di `crates/containerium-core`, serta adapter Docker/Podman di `crates/containerium-engine`.
 
 ## Ringkasan
 

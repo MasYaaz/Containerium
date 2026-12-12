@@ -1,7 +1,7 @@
 [package]
-name = "pods-core"
-version = "3.3.0"
-authors = ["Marcus Behrendt <marcus.behrendt.86@gmail.com>"]
+name = "containerium-core"
+version = "0.0.1"
+authors = ["Aflah Mahdi Yazdi"]
 edition = "2024"
 license = "GPL-3.0-or-later"
 
@@ -9,7 +9,7 @@ license = "GPL-3.0-or-later"
 anyhow = "1"
 futures = { version = "0.3", default-features = false, features = ["std"] }
 log = "0.4"
-pods-engine = { path = "../pods-engine" }
+pods-engine = { package = "containerium-engine", path = "../containerium-engine" }
 rust-i18n = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
