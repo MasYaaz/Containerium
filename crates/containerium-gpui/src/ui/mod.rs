@@ -1,3 +1,4 @@
+mod components;
 mod details;
 mod dialogs;
 mod log_inspect;
@@ -30,7 +31,6 @@ use gpui_component::Theme;
 use gpui_component::ThemeMode;
 use gpui_component::TitleBar;
 use gpui_component::WindowExt;
-use gpui_component::badge::Badge;
 use gpui_component::button::Button;
 use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
@@ -53,6 +53,7 @@ use crate::state::ClientEvent;
 use crate::state::ConnectionManagerEntity;
 use crate::state::ConnectionManagerEvent;
 
+use self::components::count_badge;
 use self::details::DetailsTab;
 use self::log_inspect::InspectTarget;
 use self::log_inspect::InspectViewerEntity;
@@ -385,6 +386,7 @@ impl PodsApp {
         let ongoing_actions = client_ref.ongoing_actions_count();
         let total_actions = client_ref.actions().len();
         let supports_pods = client_ref.capabilities().pods;
+        let count_badge_color = cx.theme().red;
 
         let mgr = self.connection_manager.clone();
         let connections: Vec<(String, String, String, bool)> = mgr
@@ -407,7 +409,7 @@ impl PodsApp {
             SidebarMenuItem::new(gettext("Containers"))
                 .icon(IconName::HardDrive)
                 .active(self.active_tab == PanelTab::Containers)
-                .suffix(move |_, _| Badge::new().count(containers_count))
+                .suffix(move |_, _| count_badge(containers_count, count_badge_color))
                 .on_click({
                     let view = this_entity.clone();
                     move |_, _, cx| {
@@ -425,7 +427,7 @@ impl PodsApp {
                 SidebarMenuItem::new(gettext("Pods"))
                     .icon(IconName::Network)
                     .active(self.active_tab == PanelTab::Pods)
-                    .suffix(move |_, _| Badge::new().count(pods_count))
+                    .suffix(move |_, _| count_badge(pods_count, count_badge_color))
                     .on_click({
                         let view = this_entity.clone();
                         move |_, _, cx| {
@@ -444,7 +446,7 @@ impl PodsApp {
                 SidebarMenuItem::new(gettext("Images"))
                     .icon(IconName::GalleryVerticalEnd)
                     .active(self.active_tab == PanelTab::Images)
-                    .suffix(move |_, _| Badge::new().count(images_count))
+                    .suffix(move |_, _| count_badge(images_count, count_badge_color))
                     .on_click({
                         let view = this_entity.clone();
                         move |_, _, cx| {
@@ -475,7 +477,7 @@ impl PodsApp {
                 SidebarMenuItem::new(gettext("Volumes"))
                     .icon(IconName::FolderClosed)
                     .active(self.active_tab == PanelTab::Volumes)
-                    .suffix(move |_, _| Badge::new().count(volumes_count))
+                    .suffix(move |_, _| count_badge(volumes_count, count_badge_color))
                     .on_click({
                         let view = this_entity.clone();
                         move |_, _, cx| {
@@ -492,11 +494,14 @@ impl PodsApp {
                     .icon(IconName::Bell)
                     .active(self.active_tab == PanelTab::Actions)
                     .suffix(move |_, _| {
-                        Badge::new().count(if ongoing_actions > 0 {
-                            ongoing_actions
-                        } else {
-                            total_actions
-                        })
+                        count_badge(
+                            if ongoing_actions > 0 {
+                                ongoing_actions
+                            } else {
+                                total_actions
+                            },
+                            count_badge_color,
+                        )
                     })
                     .on_click({
                         let view = this_entity.clone();
@@ -585,7 +590,7 @@ impl PodsApp {
                                 Button::new(format!("remove-connection-{uuid}"))
                                     .ghost()
                                     .xsmall()
-                                    .icon(IconName::Delete)
+                                    .icon(gpui_kit_assets::IconName::Trash)
                                     .accessibility_label(gettext("Remove connection"))
                                     .on_click(move |_, _, cx| {
                                         cx.stop_propagation();
@@ -613,6 +618,8 @@ impl PodsApp {
                     Button::new("sidebar-new-conn-collapsed")
                         .outline()
                         .xsmall()
+                        .w(px(28.0))
+                        .h(px(28.0))
                         .icon(IconName::Plus)
                         .tooltip(gettext("Add Connection"))
                         .accessibility_label(gettext("Add Connection"))
@@ -628,6 +635,8 @@ impl PodsApp {
                     Button::new("sidebar-refresh-collapsed")
                         .ghost()
                         .xsmall()
+                        .w(px(28.0))
+                        .h(px(28.0))
                         .icon(IconName::RefreshCw)
                         .tooltip(gettext("Refresh"))
                         .accessibility_label(gettext("Refresh"))
@@ -1046,7 +1055,8 @@ impl PodsApp {
                         .min_w_0()
                         .size_full()
                         .flex()
-                        .child(div().flex_1().min_w_0().size_full().child(main_area)),
+                        .justify_center()
+                        .child(main_area),
                 )
                 .into_any_element()
         } else if mgr.connecting_uuid().is_some() {

@@ -38,6 +38,10 @@ use pods_engine::opts;
 
 use crate::state::ClientEntity;
 
+use super::components::{
+    IconActionTone, compact_icon_action_button, empty_state, page_shell, page_title,
+    resource_actions, resource_row, resource_summary,
+};
 use super::dialogs;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,13 +84,7 @@ pub fn render_image_search_panel(
     let query = search_input.read(cx).value().trim().to_owned();
     let registries = registries.to_vec();
     let search_client = client.clone();
-    v_flex()
-        .flex_1()
-        .min_h_0()
-        .size_full()
-        .min_w_0()
-        .p(px(20.0))
-        .gap(px(14.0))
+    page_shell()
         .child(
             h_flex()
                 .w_full()
@@ -100,12 +98,7 @@ pub fn render_image_search_panel(
                         .flex_1()
                         .min_w_0()
                         .gap(px(3.0))
-                        .child(
-                            div()
-                                .text_xl()
-                                .font_semibold()
-                                .child(gettext("Search Images")),
-                        )
+                        .child(page_title(gettext("Search Images")))
                         .child(div().text_xs().text_color(muted).child(gettext(
                             "Search Docker Hub and the registries configured in Settings",
                         ))),
@@ -144,15 +137,11 @@ pub fn render_image_search_panel(
                 ),
         )
         .child(if results.is_empty() {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted)
-                .child(gettext("Search for an image to see registry results"))
-                .into_any_element()
+            empty_state(
+                gettext("Search for an image to see registry results"),
+                muted,
+            )
+            .into_any_element()
         } else {
             let client_for_list = client.clone();
             div()
@@ -261,18 +250,12 @@ pub fn render_settings_panel(
     let on_toggle = std::rc::Rc::new(on_toggle);
     let on_theme = std::rc::Rc::new(on_theme);
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .min_w_0()
-        .min_h_0()
-        .p(px(16.0))
-        .gap(px(12.0))
+    page_shell()
         .child(
             v_flex()
                 .flex_none()
                 .gap(px(4.0))
-                .child(div().text_lg().font_semibold().child(gettext("Settings")))
+                .child(page_title(gettext("Settings")))
                 .child(
                     div()
                         .text_xs()
@@ -530,11 +513,15 @@ pub fn container_status_tag(status: ContainerStatus) -> Tag {
         _ => status.to_string(),
     };
     match status {
-        ContainerStatus::Running => Tag::success().small().child(label),
+        ContainerStatus::Running => Tag::success()
+            .small()
+            .text_color(gpui::rgb(0xFFFFFF))
+            .child(label),
         ContainerStatus::Paused => Tag::warning().small().child(label),
-        ContainerStatus::Dead | ContainerStatus::Exited | ContainerStatus::Stopped => {
-            Tag::danger().small().child(label)
-        }
+        ContainerStatus::Dead | ContainerStatus::Exited | ContainerStatus::Stopped => Tag::danger()
+            .small()
+            .text_color(gpui::rgb(0xFFFFFF))
+            .child(label),
         _ if status.is_transition() => Tag::info().small().child(label),
         _ => Tag::secondary().small().child(label),
     }
@@ -580,7 +567,7 @@ fn render_container_grid<V: Render>(
     secondary_bg: gpui::Hsla,
 ) -> impl IntoElement {
     let rows = items.len().div_ceil(2);
-    let sizes = vec![gpui::size(px(0.0), px(210.0)); rows];
+    let sizes = vec![gpui::size(px(0.0), px(242.0)); rows];
     v_virtual_list(
         view,
         "containers-grid",
@@ -593,6 +580,7 @@ fn render_container_grid<V: Render>(
                         let id = item.id.clone();
                         let name = item.name.clone();
                         let image = item.image.clone();
+                        let image_label = image.rsplit('/').next().unwrap_or(&image).to_owned();
                         let status = item.status;
                         let pod = item.pod.clone();
                         let stats = metrics.get(&id).cloned();
@@ -606,7 +594,7 @@ fn render_container_grid<V: Render>(
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .h(px(198.0))
+                            .h(px(228.0))
                             .p(px(14.0))
                             .gap(px(9.0))
                             .rounded(px(12.0))
@@ -671,85 +659,101 @@ fn render_container_grid<V: Render>(
                             )
                             .child(
                                 div()
-                                    .text_xs()
+                                    .w_full()
+                                    .text_sm()
                                     .text_color(muted_fg)
-                                    .overflow_hidden()
                                     .whitespace_nowrap()
-                                    .text_ellipsis()
-                                    .child(SharedString::from(image)),
+                                    .font_medium()
+                                    .child(SharedString::from(format!("Image: {image_label}"))),
                             )
                             .child({
-                                let cpu = stats
-                                    .as_ref()
-                                    .and_then(|s| s.cpu)
-                                    .unwrap_or(0.0)
-                                    .clamp(0.0, 100.0)
-                                    as f32;
-                                let cpu_label = stats
-                                    .as_ref()
-                                    .and_then(|s| s.cpu)
-                                    .map(|v| format!("{v:.1}%"))
-                                    .unwrap_or_else(|| "—".to_owned());
-                                let mem = stats
-                                    .as_ref()
-                                    .and_then(|s| s.mem_perc)
-                                    .unwrap_or(0.0)
-                                    .clamp(0.0, 100.0)
-                                    as f32;
-                                let mem_label = match stats.as_ref() {
-                                    Some(s) => match (s.mem_usage, s.mem_limit) {
-                                        (Some(u), Some(l)) => {
-                                            format!("{} / {}", format_bytes(u), format_bytes(l))
-                                        }
-                                        (Some(u), None) => format_bytes(u),
-                                        _ => "—".to_owned(),
-                                    },
-                                    None => "—".to_owned(),
-                                };
-                                let net_in = rates
-                                    .map(|r| format!("↓ {}/s", format_bytes(r.0)))
-                                    .unwrap_or_else(|| "↓ —/s".to_owned());
-                                let net_out = rates
-                                    .map(|r| format!("↑ {}/s", format_bytes(r.1)))
-                                    .unwrap_or_else(|| "↑ —/s".to_owned());
-                                v_flex()
-                                    .gap(px(6.0))
-                                    .child(
-                                        v_flex()
-                                            .gap(px(3.0))
-                                            .child(
-                                                h_flex()
-                                                    .justify_between()
-                                                    .text_xs()
-                                                    .text_color(muted_fg)
-                                                    .child(gettext("CPU"))
-                                                    .child(cpu_label),
-                                            )
-                                            .child(Progress::new(("container-cpu", ix)).value(cpu)),
-                                    )
-                                    .child(
-                                        v_flex()
-                                            .gap(px(3.0))
-                                            .child(
-                                                h_flex()
-                                                    .justify_between()
-                                                    .text_xs()
-                                                    .text_color(muted_fg)
-                                                    .child(gettext("Memory"))
-                                                    .child(mem_label),
-                                            )
-                                            .child(
-                                                Progress::new(("container-memory", ix)).value(mem),
-                                            ),
-                                    )
-                                    .child(
-                                        h_flex()
-                                            .justify_between()
-                                            .text_xs()
-                                            .text_color(muted_fg)
-                                            .child(net_in)
-                                            .child(net_out),
-                                    )
+                                if status != ContainerStatus::Running && stats.is_none() {
+                                    v_flex()
+                                        .flex_1()
+                                        .justify_center()
+                                        .text_xs()
+                                        .text_color(muted_fg)
+                                        .child(gettext(
+                                            "Statistik resource tersedia saat container menyala",
+                                        ))
+                                        .into_any_element()
+                                } else {
+                                    let cpu = stats
+                                        .as_ref()
+                                        .and_then(|s| s.cpu)
+                                        .unwrap_or(0.0)
+                                        .clamp(0.0, 100.0)
+                                        as f32;
+                                    let cpu_label = stats
+                                        .as_ref()
+                                        .and_then(|s| s.cpu)
+                                        .map(|v| format!("{v:.1}%"))
+                                        .unwrap_or_else(|| "—".to_owned());
+                                    let mem = stats
+                                        .as_ref()
+                                        .and_then(|s| s.mem_perc)
+                                        .unwrap_or(0.0)
+                                        .clamp(0.0, 100.0)
+                                        as f32;
+                                    let mem_label = match stats.as_ref() {
+                                        Some(s) => match (s.mem_usage, s.mem_limit) {
+                                            (Some(u), Some(l)) => {
+                                                format!("{} / {}", format_bytes(u), format_bytes(l))
+                                            }
+                                            (Some(u), None) => format_bytes(u),
+                                            _ => "—".to_owned(),
+                                        },
+                                        None => "—".to_owned(),
+                                    };
+                                    let net_in = rates
+                                        .map(|r| format!("↓ {}/s", format_bytes(r.0)))
+                                        .unwrap_or_else(|| "↓ —/s".to_owned());
+                                    let net_out = rates
+                                        .map(|r| format!("↑ {}/s", format_bytes(r.1)))
+                                        .unwrap_or_else(|| "↑ —/s".to_owned());
+                                    v_flex()
+                                        .gap(px(6.0))
+                                        .child(
+                                            v_flex()
+                                                .gap(px(3.0))
+                                                .child(
+                                                    h_flex()
+                                                        .justify_between()
+                                                        .text_xs()
+                                                        .text_color(muted_fg)
+                                                        .child(gettext("CPU"))
+                                                        .child(cpu_label),
+                                                )
+                                                .child(
+                                                    Progress::new(("container-cpu", ix)).value(cpu),
+                                                ),
+                                        )
+                                        .child(
+                                            v_flex()
+                                                .gap(px(3.0))
+                                                .child(
+                                                    h_flex()
+                                                        .justify_between()
+                                                        .text_xs()
+                                                        .text_color(muted_fg)
+                                                        .child(gettext("Memory"))
+                                                        .child(mem_label),
+                                                )
+                                                .child(
+                                                    Progress::new(("container-memory", ix))
+                                                        .value(mem),
+                                                ),
+                                        )
+                                        .child(
+                                            h_flex()
+                                                .justify_between()
+                                                .text_xs()
+                                                .text_color(muted_fg)
+                                                .child(net_in)
+                                                .child(net_out),
+                                        )
+                                        .into_any_element()
+                                }
                             })
                             .child(
                                 h_flex()
@@ -890,7 +894,7 @@ fn render_container_grid<V: Render>(
                                                     Button::new(("grid-container-delete", ix))
                                                         .ghost()
                                                         .xsmall()
-                                                        .icon(IconName::Delete)
+                                                        .icon(gpui_kit_assets::IconName::Trash)
                                                         .tooltip(gettext("Delete container"))
                                                         .accessibility_label(gettext(
                                                             "Delete container",
@@ -1027,11 +1031,7 @@ pub fn render_containers_panel<V: Render>(
     let muted_fg = theme.muted_foreground;
     let secondary_bg = theme.secondary;
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .gap(px(16.0))
-        .p(px(20.0))
+    page_shell()
         .child(
             v_flex()
                 .gap(px(10.0))
@@ -1043,12 +1043,7 @@ pub fn render_containers_panel<V: Render>(
                         .child(
                             v_flex()
                                 .gap(px(3.0))
-                                .child(
-                                    div()
-                                        .text_xl()
-                                        .font_semibold()
-                                        .child(SharedString::from(gettext("Containers"))),
-                                )
+                                .child(page_title(gettext("Containers")))
                                 .child(div().text_xs().text_color(muted_fg).child(
                                     SharedString::from(format!(
                                         "{count} {}",
@@ -1068,7 +1063,7 @@ pub fn render_containers_panel<V: Render>(
                                     Button::new("toolbar-prune-containers")
                                         .outline()
                                         .small()
-                                        .icon(IconName::Delete)
+                                        .icon(gpui_kit_assets::IconName::Trash)
                                         .tooltip(gettext("Prune stopped containers"))
                                         .accessibility_label(gettext("Prune containers"))
                                         .on_click(move |_, window, cx| {
@@ -1184,15 +1179,7 @@ pub fn render_containers_panel<V: Render>(
                 ),
         )
         .child(if count == 0 {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted_fg)
-                .child(SharedString::from(gettext("No containers found")))
-                .into_any_element()
+            empty_state(gettext("No containers found"), muted_fg).into_any_element()
         } else {
             if grid_view {
                 render_container_grid(
@@ -1226,177 +1213,137 @@ pub fn render_containers_panel<V: Render>(
                                 let select_row = on_select.clone();
                                 let select_id = cid.clone();
 
-                                h_flex()
-                                    .w_full()
-                                    .h(px(62.0))
-                                    .px(px(14.0))
-                                    .mb(px(8.0))
-                                    .rounded(px(8.0))
-                                    .border_1()
-                                    .border_color(border_color)
-                                    .bg(secondary_bg)
+                                resource_row(border_color, secondary_bg)
                                     .id(("container-list-row", ix))
                                     .on_click(move |_, _, cx| {
                                         select_row(SelectedItem::Container(select_id.clone()), cx);
                                     })
-                                    .items_center()
-                                    .justify_between()
-                                    .gap(px(12.0))
-                                    .child(
-                                        v_flex()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .gap(px(2.0))
-                                            .child(
-                                                h_flex()
-                                                    .gap(px(8.0))
-                                                    .items_center()
-                                                    .child(
-                                                        div().font_semibold().text_sm().child(
-                                                            SharedString::from(name.clone()),
-                                                        ),
-                                                    )
-                                                    .child(container_status_tag(status)),
-                                            )
+                                    .child(resource_summary(
+                                        h_flex()
+                                            .gap(px(8.0))
+                                            .items_center()
                                             .child(
                                                 div()
-                                                    .text_xs()
-                                                    .text_color(muted_fg)
-                                                    .overflow_hidden()
-                                                    .whitespace_nowrap()
-                                                    .text_ellipsis()
-                                                    .child(SharedString::from(format!(
-                                                        "{} • {}",
-                                                        image,
-                                                        short_id(&cid)
-                                                    ))),
-                                            ),
-                                    )
+                                                    .font_semibold()
+                                                    .text_sm()
+                                                    .child(SharedString::from(name.clone())),
+                                            )
+                                            .child(container_status_tag(status)),
+                                        format!("{} • {}", image, short_id(&cid)),
+                                        muted_fg,
+                                    ))
                                     .child(
-                                        h_flex()
-                                            .gap(px(6.0))
+                                        resource_actions()
                                             .when(status.can_start(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("start-c", ix))
-                                                        .primary()
-                                                        .xsmall()
-                                                        .icon(IconName::Play)
-                                                        .tooltip(gettext("Start container"))
-                                                        .accessibility_label(gettext(
-                                                            "Start container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.start_container(id.clone(), cx);
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("start-c", ix),
+                                                        IconName::Play,
+                                                        gettext("Start container"),
+                                                        IconActionTone::Primary,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.start_container(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
                                             })
                                             .when(status.can_stop(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("stop-c", ix))
-                                                        .outline()
-                                                        .xsmall()
-                                                        .icon(IconName::Square)
-                                                        .tooltip(gettext("Stop container"))
-                                                        .accessibility_label(gettext(
-                                                            "Stop container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.stop_container(id.clone(), cx);
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("stop-c", ix),
+                                                        IconName::Square,
+                                                        gettext("Stop container"),
+                                                        IconActionTone::Quiet,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.stop_container(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
                                             })
                                             .when(status.can_restart(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("restart-c", ix))
-                                                        .ghost()
-                                                        .xsmall()
-                                                        .icon(IconName::RefreshCw)
-                                                        .tooltip(gettext("Restart container"))
-                                                        .accessibility_label(gettext(
-                                                            "Restart container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.restart_container(id.clone(), cx);
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("restart-c", ix),
+                                                        IconName::RefreshCw,
+                                                        gettext("Restart container"),
+                                                        IconActionTone::Quiet,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.restart_container(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
                                             })
                                             .when(status.can_pause(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("pause-c", ix))
-                                                        .ghost()
-                                                        .xsmall()
-                                                        .icon(IconName::Pause)
-                                                        .tooltip(gettext("Pause container"))
-                                                        .accessibility_label(gettext(
-                                                            "Pause container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.pause_container(id.clone(), cx);
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("pause-c", ix),
+                                                        IconName::Pause,
+                                                        gettext("Pause container"),
+                                                        IconActionTone::Quiet,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.pause_container(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
                                             })
                                             .when(status.can_resume(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("resume-c", ix))
-                                                        .primary()
-                                                        .xsmall()
-                                                        .icon(IconName::Play)
-                                                        .tooltip(gettext("Resume container"))
-                                                        .accessibility_label(gettext(
-                                                            "Resume container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.unpause_container(id.clone(), cx);
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("resume-c", ix),
+                                                        IconName::Play,
+                                                        gettext("Resume container"),
+                                                        IconActionTone::Primary,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.unpause_container(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
                                             })
                                             .when(status.can_force_delete(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    Button::new(("del-c", ix))
-                                                        .danger()
-                                                        .xsmall()
-                                                        .icon(IconName::Delete)
-                                                        .tooltip(gettext("Delete container"))
-                                                        .accessibility_label(gettext(
-                                                            "Delete container",
-                                                        ))
-                                                        .on_click(move |_, _, cx| {
-                                                            cx.stop_propagation();
-                                                            client.update(cx, |c, cx| {
-                                                                c.delete_container(
-                                                                    id.clone(),
-                                                                    true,
-                                                                    cx,
-                                                                );
-                                                            });
-                                                        }),
+                                                    compact_icon_action_button(
+                                                        ("del-c", ix),
+                                                        gpui_kit_assets::IconName::Trash,
+                                                        gettext("Delete container"),
+                                                        IconActionTone::Danger,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.delete_container(
+                                                                id.clone(),
+                                                                true,
+                                                                cx,
+                                                            );
+                                                        });
+                                                    }),
                                                 )
                                             }),
                                     )
@@ -1433,21 +1380,12 @@ pub fn render_pods_panel<V: Render>(
     let muted_fg = theme.muted_foreground;
     let secondary_bg = theme.secondary;
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .p(px(16.0))
-        .gap(px(12.0))
+    page_shell()
         .child(
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_semibold()
-                        .child(SharedString::from(gettext("Pods"))),
-                )
+                .child(page_title(gettext("Pods")))
                 .child(
                     h_flex()
                         .gap(px(8.0))
@@ -1480,7 +1418,7 @@ pub fn render_pods_panel<V: Render>(
                             Button::new("toolbar-prune-pods")
                                 .outline()
                                 .small()
-                                .icon(IconName::Delete)
+                                .icon(gpui_kit_assets::IconName::Trash)
                                 .tooltip(gettext("Prune stopped pods"))
                                 .accessibility_label(gettext("Prune pods"))
                                 .on_click(move |_, window, cx| {
@@ -1499,15 +1437,7 @@ pub fn render_pods_panel<V: Render>(
                 ),
         )
         .child(if count == 0 {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted_fg)
-                .child(SharedString::from(gettext("No pods found")))
-                .into_any_element()
+            empty_state(gettext("No pods found"), muted_fg).into_any_element()
         } else {
             let item_sizes = vec![gpui::size(px(0.0), px(70.0)); count];
             let client_for_list = client.clone();
@@ -1525,151 +1455,134 @@ pub fn render_pods_panel<V: Render>(
                             let select_id = pid.clone();
                             let select_row = on_select.clone();
 
-                            h_flex()
-                                .w_full()
-                                .h(px(62.0))
-                                .px(px(14.0))
-                                .mb(px(8.0))
-                                .rounded(px(8.0))
-                                .border_1()
-                                .border_color(border_color)
-                                .bg(secondary_bg)
+                            resource_row(border_color, secondary_bg)
                                 .id(("pod-row", ix))
                                 .on_click(move |_, _, cx| {
                                     select_row(SelectedItem::Pod(select_id.clone()), cx);
                                 })
-                                .items_center()
-                                .justify_between()
-                                .gap(px(12.0))
-                                .child(
-                                    v_flex()
-                                        .flex_1()
-                                        .gap(px(2.0))
-                                        .child(
-                                            h_flex()
-                                                .gap(px(8.0))
-                                                .items_center()
-                                                .child(
-                                                    div().font_semibold().text_sm().child(
-                                                        SharedString::from(pod.name.clone()),
-                                                    ),
-                                                )
-                                                .child(pod_status_tag(status)),
-                                        )
-                                        .child(
-                                            div().text_xs().text_color(muted_fg).child(
-                                                SharedString::from(short_id(&pid).to_owned()),
-                                            ),
-                                        ),
-                                )
-                                .child(
+                                .child(resource_summary(
                                     h_flex()
-                                        .gap(px(6.0))
+                                        .gap(px(8.0))
+                                        .items_center()
+                                        .child(
+                                            div()
+                                                .font_semibold()
+                                                .text_sm()
+                                                .child(SharedString::from(pod.name.clone())),
+                                        )
+                                        .child(pod_status_tag(status)),
+                                    short_id(&pid).to_owned(),
+                                    muted_fg,
+                                ))
+                                .child(
+                                    resource_actions()
                                         .when(status.can_start(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                Button::new(("start-p", ix))
-                                                    .primary()
-                                                    .xsmall()
-                                                    .icon(IconName::Play)
-                                                    .tooltip(gettext("Start pod"))
-                                                    .accessibility_label(gettext("Start pod"))
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.start_pod(id.clone(), cx);
-                                                        });
-                                                    }),
+                                                compact_icon_action_button(
+                                                    ("start-p", ix),
+                                                    IconName::Play,
+                                                    gettext("Start pod"),
+                                                    IconActionTone::Primary,
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    cx.stop_propagation();
+                                                    client.update(cx, |c, cx| {
+                                                        c.start_pod(id.clone(), cx);
+                                                    });
+                                                }),
                                             )
                                         })
                                         .when(status.can_stop(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                Button::new(("stop-p", ix))
-                                                    .outline()
-                                                    .xsmall()
-                                                    .icon(IconName::Square)
-                                                    .tooltip(gettext("Stop pod"))
-                                                    .accessibility_label(gettext("Stop pod"))
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.stop_pod(id.clone(), cx);
-                                                        });
-                                                    }),
+                                                compact_icon_action_button(
+                                                    ("stop-p", ix),
+                                                    IconName::Square,
+                                                    gettext("Stop pod"),
+                                                    IconActionTone::Quiet,
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    cx.stop_propagation();
+                                                    client.update(cx, |c, cx| {
+                                                        c.stop_pod(id.clone(), cx);
+                                                    });
+                                                }),
                                             )
                                         })
                                         .when(status.can_restart(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                Button::new(("restart-p", ix))
-                                                    .ghost()
-                                                    .xsmall()
-                                                    .icon(IconName::RefreshCw)
-                                                    .tooltip(gettext("Restart pod"))
-                                                    .accessibility_label(gettext("Restart pod"))
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.restart_pod(id.clone(), cx);
-                                                        });
-                                                    }),
+                                                compact_icon_action_button(
+                                                    ("restart-p", ix),
+                                                    IconName::RefreshCw,
+                                                    gettext("Restart pod"),
+                                                    IconActionTone::Quiet,
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    cx.stop_propagation();
+                                                    client.update(cx, |c, cx| {
+                                                        c.restart_pod(id.clone(), cx);
+                                                    });
+                                                }),
                                             )
                                         })
                                         .when(status.can_pause(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                Button::new(("pause-p", ix))
-                                                    .ghost()
-                                                    .xsmall()
-                                                    .icon(IconName::Pause)
-                                                    .tooltip(gettext("Pause pod"))
-                                                    .accessibility_label(gettext("Pause pod"))
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.pause_pod(id.clone(), cx);
-                                                        });
-                                                    }),
+                                                compact_icon_action_button(
+                                                    ("pause-p", ix),
+                                                    IconName::Pause,
+                                                    gettext("Pause pod"),
+                                                    IconActionTone::Quiet,
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    cx.stop_propagation();
+                                                    client.update(cx, |c, cx| {
+                                                        c.pause_pod(id.clone(), cx);
+                                                    });
+                                                }),
                                             )
                                         })
                                         .when(status.can_resume(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                Button::new(("resume-p", ix))
-                                                    .primary()
-                                                    .xsmall()
-                                                    .icon(IconName::Play)
-                                                    .tooltip(gettext("Resume pod"))
-                                                    .accessibility_label(gettext("Resume pod"))
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.unpause_pod(id.clone(), cx);
-                                                        });
-                                                    }),
+                                                compact_icon_action_button(
+                                                    ("resume-p", ix),
+                                                    IconName::Play,
+                                                    gettext("Resume pod"),
+                                                    IconActionTone::Primary,
+                                                )
+                                                .on_click(move |_, _, cx| {
+                                                    cx.stop_propagation();
+                                                    client.update(cx, |c, cx| {
+                                                        c.unpause_pod(id.clone(), cx);
+                                                    });
+                                                }),
                                             )
                                         })
                                         .child({
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
-                                            Button::new(("del-p", ix))
-                                                .danger()
-                                                .xsmall()
-                                                .icon(IconName::Delete)
-                                                .tooltip(gettext("Delete pod"))
-                                                .accessibility_label(gettext("Delete pod"))
-                                                .on_click(move |_, _, cx| {
+                                            compact_icon_action_button(
+                                                ("del-p", ix),
+                                                gpui_kit_assets::IconName::Trash,
+                                                gettext("Delete pod"),
+                                                IconActionTone::Danger,
+                                            )
+                                            .on_click(
+                                                move |_, _, cx| {
                                                     cx.stop_propagation();
                                                     client.update(cx, |c, cx| {
                                                         c.delete_pod(id.clone(), true, cx);
                                                     });
-                                                })
+                                                },
+                                            )
                                         }),
                                 )
                         })
@@ -1735,21 +1648,12 @@ pub fn render_images_panel<V: Render>(
     let muted_fg = theme.muted_foreground;
     let secondary_bg = theme.secondary;
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .p(px(16.0))
-        .gap(px(12.0))
+    page_shell()
         .child(
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_semibold()
-                        .child(SharedString::from(gettext("Images"))),
-                )
+                .child(page_title(gettext("Images")))
                 .child(
                     h_flex()
                         .gap(px(8.0))
@@ -1817,7 +1721,7 @@ pub fn render_images_panel<V: Render>(
                             Button::new("toolbar-prune-images")
                                 .outline()
                                 .small()
-                                .icon(IconName::Delete)
+                                .icon(gpui_kit_assets::IconName::Trash)
                                 .tooltip(gettext("Prune unused images"))
                                 .accessibility_label(gettext("Prune images"))
                                 .on_click(move |_, window, cx| {
@@ -1844,15 +1748,7 @@ pub fn render_images_panel<V: Render>(
                 ),
         )
         .child(if count == 0 {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted_fg)
-                .child(SharedString::from(gettext("No images found")))
-                .into_any_element()
+            empty_state(gettext("No images found"), muted_fg).into_any_element()
         } else {
             let item_sizes = vec![gpui::size(px(0.0), px(70.0)); count];
             let client_for_list = client.clone();
@@ -1874,56 +1770,36 @@ pub fn render_images_panel<V: Render>(
                                 img.repo_tags.iter().cloned().collect::<Vec<_>>().join(", ")
                             };
 
-                            h_flex()
-                                .w_full()
-                                .h(px(62.0))
-                                .px(px(14.0))
-                                .mb(px(8.0))
-                                .rounded(px(8.0))
-                                .border_1()
-                                .border_color(border_color)
-                                .bg(secondary_bg)
+                            resource_row(border_color, secondary_bg)
                                 .id(("image-row", ix))
                                 .on_click(move |_, _, cx| {
                                     select_row(SelectedItem::Image(select_id.clone()), cx);
                                 })
-                                .items_center()
-                                .justify_between()
-                                .gap(px(12.0))
-                                .child(
-                                    v_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .gap(px(2.0))
-                                        .child(
-                                            div()
-                                                .font_semibold()
-                                                .text_sm()
-                                                .child(SharedString::from(title)),
-                                        )
-                                        .child(div().text_xs().text_color(muted_fg).child(
-                                            SharedString::from(format!(
-                                                "{} • {}",
-                                                format_bytes(img.size),
-                                                short_id(&iid)
-                                            )),
-                                        )),
-                                )
-                                .child(h_flex().gap(px(6.0)).child({
+                                .child(resource_summary(
+                                    div()
+                                        .font_semibold()
+                                        .text_sm()
+                                        .child(SharedString::from(title)),
+                                    format!("{} • {}", format_bytes(img.size), short_id(&iid)),
+                                    muted_fg,
+                                ))
+                                .child(resource_actions().child({
                                     let client = client_for_list.clone();
                                     let id = iid.clone();
-                                    Button::new(("del-i", ix))
-                                        .danger()
-                                        .xsmall()
-                                        .icon(IconName::Delete)
-                                        .tooltip(gettext("Delete image"))
-                                        .accessibility_label(gettext("Delete image"))
-                                        .on_click(move |_, _, cx| {
+                                    compact_icon_action_button(
+                                        ("del-i", ix),
+                                        gpui_kit_assets::IconName::Trash,
+                                        gettext("Delete image"),
+                                        IconActionTone::Danger,
+                                    )
+                                    .on_click(
+                                        move |_, _, cx| {
                                             cx.stop_propagation();
                                             client.update(cx, |c, cx| {
                                                 c.delete_image(id.clone(), false, cx);
                                             });
-                                        })
+                                        },
+                                    )
                                 }))
                         })
                         .collect()
@@ -1975,21 +1851,12 @@ pub fn render_volumes_panel<V: Render>(
     let muted_fg = theme.muted_foreground;
     let secondary_bg = theme.secondary;
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .p(px(16.0))
-        .gap(px(12.0))
+    page_shell()
         .child(
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_semibold()
-                        .child(SharedString::from(gettext("Volumes"))),
-                )
+                .child(page_title(gettext("Volumes")))
                 .child(
                     h_flex()
                         .gap(px(8.0))
@@ -2036,7 +1903,7 @@ pub fn render_volumes_panel<V: Render>(
                             Button::new("toolbar-prune-volumes")
                                 .outline()
                                 .small()
-                                .icon(IconName::Delete)
+                                .icon(gpui_kit_assets::IconName::Trash)
                                 .tooltip(gettext("Prune unused volumes"))
                                 .accessibility_label(gettext("Prune volumes"))
                                 .on_click(move |_, window, cx| {
@@ -2060,15 +1927,7 @@ pub fn render_volumes_panel<V: Render>(
                 ),
         )
         .child(if count == 0 {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted_fg)
-                .child(SharedString::from(gettext("No volumes found")))
-                .into_any_element()
+            empty_state(gettext("No volumes found"), muted_fg).into_any_element()
         } else {
             let item_sizes = vec![gpui::size(px(0.0), px(70.0)); count];
             let client_for_list = client.clone();
@@ -2085,52 +1944,36 @@ pub fn render_volumes_panel<V: Render>(
                             let select_id = vname.clone();
                             let select_row = on_select.clone();
 
-                            h_flex()
-                                .w_full()
-                                .h(px(62.0))
-                                .px(px(14.0))
-                                .mb(px(8.0))
-                                .rounded(px(8.0))
-                                .border_1()
-                                .border_color(border_color)
-                                .bg(secondary_bg)
+                            resource_row(border_color, secondary_bg)
                                 .id(("volume-row", ix))
                                 .on_click(move |_, _, cx| {
                                     select_row(SelectedItem::Volume(select_id.clone()), cx);
                                 })
-                                .items_center()
-                                .justify_between()
-                                .gap(px(12.0))
-                                .child(
-                                    v_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .gap(px(2.0))
-                                        .child(
-                                            div()
-                                                .font_semibold()
-                                                .text_sm()
-                                                .child(SharedString::from(name.clone())),
-                                        )
-                                        .child(div().text_xs().text_color(muted_fg).child(
-                                            SharedString::from(format!("{driver} • {mountpoint}")),
-                                        )),
-                                )
-                                .child(h_flex().gap(px(6.0)).child({
+                                .child(resource_summary(
+                                    div()
+                                        .font_semibold()
+                                        .text_sm()
+                                        .child(SharedString::from(name.clone())),
+                                    format!("{driver} • {mountpoint}"),
+                                    muted_fg,
+                                ))
+                                .child(resource_actions().child({
                                     let client = client_for_list.clone();
                                     let name = vname.clone();
-                                    Button::new(("del-v", ix))
-                                        .danger()
-                                        .xsmall()
-                                        .icon(IconName::Delete)
-                                        .tooltip(gettext("Delete volume"))
-                                        .accessibility_label(gettext("Delete volume"))
-                                        .on_click(move |_, _, cx| {
+                                    compact_icon_action_button(
+                                        ("del-v", ix),
+                                        gpui_kit_assets::IconName::Trash,
+                                        gettext("Delete volume"),
+                                        IconActionTone::Danger,
+                                    )
+                                    .on_click(
+                                        move |_, _, cx| {
                                             cx.stop_propagation();
                                             client.update(cx, |c, cx| {
                                                 c.delete_volume(name.clone(), false, cx);
                                             });
-                                        })
+                                        },
+                                    )
                                 }))
                         })
                         .collect()
@@ -2178,16 +2021,8 @@ pub fn render_info_panel(client: Entity<ClientEntity>, cx: &App) -> impl IntoEle
         }
     }
 
-    v_flex()
-        .flex_1()
-        .p(px(16.0))
-        .gap(px(12.0))
-        .child(
-            div()
-                .text_lg()
-                .font_semibold()
-                .child(SharedString::from(gettext("Engine Information"))),
-        )
+    page_shell()
+        .child(page_title(gettext("Engine Information")))
         .child(list)
 }
 
@@ -2198,27 +2033,18 @@ pub fn render_actions_panel(client: Entity<ClientEntity>, cx: &App) -> impl Into
     let secondary_bg = theme.secondary;
     let actions = client.read(cx).actions().to_vec();
 
-    v_flex()
-        .flex_1()
-        .size_full()
-        .p(px(16.0))
-        .gap(px(12.0))
+    page_shell()
         .child(
             h_flex()
                 .justify_between()
                 .items_center()
-                .child(
-                    div()
-                        .text_lg()
-                        .font_semibold()
-                        .child(SharedString::from(gettext("Background Actions"))),
-                )
+                .child(page_title(gettext("Background Actions")))
                 .child({
                     let c = client.clone();
                     Button::new("clear-finished-actions")
                         .outline()
                         .small()
-                        .icon(IconName::Delete)
+                        .icon(gpui_kit_assets::IconName::Trash)
                         .label(gettext("Clear Finished"))
                         .on_click(move |_, _, cx| {
                             c.update(cx, |cl, cx| cl.clear_finished_actions(cx));
@@ -2226,15 +2052,7 @@ pub fn render_actions_panel(client: Entity<ClientEntity>, cx: &App) -> impl Into
                 }),
         )
         .child(if actions.is_empty() {
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_sm()
-                .text_color(muted_fg)
-                .child(SharedString::from(gettext("No recent actions")))
-                .into_any_element()
+            empty_state(gettext("No recent actions"), muted_fg).into_any_element()
         } else {
             v_flex()
                 .gap(px(8.0))

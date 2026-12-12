@@ -16,7 +16,6 @@ use gpui_component::IconName;
 use gpui_component::Sizable;
 use gpui_component::StyledExt;
 use gpui_component::button::Button;
-use gpui_component::button::ButtonVariants;
 use gpui_component::description_list::DescriptionList;
 use gpui_component::h_flex;
 use gpui_component::progress::Progress;
@@ -29,6 +28,9 @@ use pods_engine::dto;
 
 use crate::state::ClientEntity;
 
+use super::components::{
+    IconActionTone, back_button, icon_action_button, page_shell, toolbar_button,
+};
 use super::dialogs;
 use super::log_inspect::InspectViewerEntity;
 use super::log_inspect::LogViewerEntity;
@@ -129,62 +131,62 @@ pub fn render_details_view(
 
     let mut tabs = h_flex().gap(px(6.0)).flex_wrap().child({
         let sw = on_switch_tab.clone();
-        Button::new("details-tab-overview")
-            .small()
-            .when(active_tab == DetailsTab::Overview, |b| b.primary())
-            .when(active_tab != DetailsTab::Overview, |b| b.outline())
-            .icon(IconName::LayoutDashboard)
-            .label(gettext("Overview"))
-            .on_click(move |_, window, cx| sw(DetailsTab::Overview, window, cx))
+        toolbar_button(
+            "details-tab-overview",
+            IconName::LayoutDashboard,
+            gettext("Overview"),
+            active_tab == DetailsTab::Overview,
+        )
+        .on_click(move |_, window, cx| sw(DetailsTab::Overview, window, cx))
     });
 
     if is_container {
         tabs = tabs.child({
             let sw = on_switch_tab.clone();
-            Button::new("details-tab-logs")
-                .small()
-                .when(active_tab == DetailsTab::Logs, |b| b.primary())
-                .when(active_tab != DetailsTab::Logs, |b| b.outline())
-                .icon(IconName::FileText)
-                .label(gettext("Logs"))
-                .on_click(move |_, window, cx| sw(DetailsTab::Logs, window, cx))
+            toolbar_button(
+                "details-tab-logs",
+                IconName::FileText,
+                gettext("Logs"),
+                active_tab == DetailsTab::Logs,
+            )
+            .on_click(move |_, window, cx| sw(DetailsTab::Logs, window, cx))
         });
 
         if is_running_container {
             tabs = tabs.child({
                 let sw = on_switch_tab.clone();
-                Button::new("details-tab-terminal")
-                    .small()
-                    .when(active_tab == DetailsTab::Terminal, |b| b.primary())
-                    .when(active_tab != DetailsTab::Terminal, |b| b.outline())
-                    .icon(IconName::SquareTerminal)
-                    .label(gettext("Terminal"))
-                    .on_click(move |_, window, cx| sw(DetailsTab::Terminal, window, cx))
+                toolbar_button(
+                    "details-tab-terminal",
+                    IconName::SquareTerminal,
+                    gettext("Terminal"),
+                    active_tab == DetailsTab::Terminal,
+                )
+                .on_click(move |_, window, cx| sw(DetailsTab::Terminal, window, cx))
             });
         }
     }
 
     tabs = tabs.child({
         let sw = on_switch_tab.clone();
-        Button::new("details-tab-inspect")
-            .small()
-            .when(active_tab == DetailsTab::Inspect, |b| b.primary())
-            .when(active_tab != DetailsTab::Inspect, |b| b.outline())
-            .icon(IconName::Inspector)
-            .label(gettext("Inspect"))
-            .on_click(move |_, window, cx| sw(DetailsTab::Inspect, window, cx))
+        toolbar_button(
+            "details-tab-inspect",
+            IconName::Inspector,
+            gettext("Inspect"),
+            active_tab == DetailsTab::Inspect,
+        )
+        .on_click(move |_, window, cx| sw(DetailsTab::Inspect, window, cx))
     });
 
     if matches!(selected, SelectedItem::Image(_)) {
         let sw = on_switch_tab.clone();
         tabs = tabs.child(
-            Button::new("details-tab-history")
-                .small()
-                .when(active_tab == DetailsTab::History, |b| b.primary())
-                .when(active_tab != DetailsTab::History, |b| b.outline())
-                .icon(IconName::RotateCw)
-                .label(gettext("History"))
-                .on_click(move |_, window, cx| sw(DetailsTab::History, window, cx)),
+            toolbar_button(
+                "details-tab-history",
+                IconName::RotateCw,
+                gettext("History"),
+                active_tab == DetailsTab::History,
+            )
+            .on_click(move |_, window, cx| sw(DetailsTab::History, window, cx)),
         );
     }
 
@@ -666,93 +668,100 @@ pub fn render_details_view(
             let c = client.clone();
             let rename_id = id.clone();
             buttons = buttons.child(
-                Button::new("rename-container")
-                    .outline()
-                    .small()
-                    .label(gettext("Rename"))
-                    .on_click(move |_, window, cx| {
-                        dialogs::open_rename_container_dialog(
-                            c.clone(),
-                            rename_id.clone(),
-                            name.clone(),
-                            window,
-                            cx,
-                        )
-                    }),
+                toolbar_button(
+                    "rename-container",
+                    gpui_kit_assets::IconName::Pencil,
+                    gettext("Rename"),
+                    false,
+                )
+                .on_click(move |_, window, cx| {
+                    dialogs::open_rename_container_dialog(
+                        c.clone(),
+                        rename_id.clone(),
+                        name.clone(),
+                        window,
+                        cx,
+                    )
+                }),
             );
             let c = client.clone();
             let commit_id = id.clone();
             buttons = buttons.child(
-                Button::new("commit-container")
-                    .outline()
-                    .small()
-                    .label(gettext("Commit"))
-                    .on_click(move |_, window, cx| {
-                        dialogs::open_commit_container_dialog(
-                            c.clone(),
-                            commit_id.clone(),
-                            window,
-                            cx,
-                        )
-                    }),
+                toolbar_button(
+                    "commit-container",
+                    gpui_kit_assets::IconName::GitCommitHorizontal,
+                    gettext("Commit"),
+                    false,
+                )
+                .on_click(move |_, window, cx| {
+                    dialogs::open_commit_container_dialog(c.clone(), commit_id.clone(), window, cx)
+                }),
             );
             let c = client.clone();
             let upload_id = id.clone();
             buttons = buttons.child(
-                Button::new("copy-to-container")
-                    .ghost()
-                    .small()
-                    .label(gettext("Copy In"))
-                    .on_click(move |_, window, cx| {
-                        dialogs::open_container_copy_dialog(
-                            c.clone(),
-                            upload_id.clone(),
-                            true,
-                            window,
-                            cx,
-                        )
-                    }),
+                toolbar_button(
+                    "copy-to-container",
+                    gpui_kit_assets::IconName::ArrowDownToLine,
+                    gettext("Copy In"),
+                    false,
+                )
+                .on_click(move |_, window, cx| {
+                    dialogs::open_container_copy_dialog(
+                        c.clone(),
+                        upload_id.clone(),
+                        true,
+                        window,
+                        cx,
+                    )
+                }),
             );
             let c = client.clone();
             let download_id = id.clone();
             buttons = buttons.child(
-                Button::new("copy-from-container")
-                    .ghost()
-                    .small()
-                    .label(gettext("Copy Out"))
-                    .on_click(move |_, window, cx| {
-                        dialogs::open_container_copy_dialog(
-                            c.clone(),
-                            download_id.clone(),
-                            false,
-                            window,
-                            cx,
-                        )
-                    }),
+                toolbar_button(
+                    "copy-from-container",
+                    gpui_kit_assets::IconName::ArrowUpFromLine,
+                    gettext("Copy Out"),
+                    false,
+                )
+                .on_click(move |_, window, cx| {
+                    dialogs::open_container_copy_dialog(
+                        c.clone(),
+                        download_id.clone(),
+                        false,
+                        window,
+                        cx,
+                    )
+                }),
             );
             if capabilities.manual_health_check && has_healthcheck {
                 let c = client.clone();
                 let health_id = id.clone();
                 buttons = buttons.child(
-                    Button::new("healthcheck-container")
-                        .outline()
-                        .small()
-                        .label(gettext("Health Check"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.healthcheck_container(health_id.clone(), cx))
-                        }),
+                    toolbar_button(
+                        "healthcheck-container",
+                        gpui_kit_assets::IconName::HeartPulse,
+                        gettext("Health Check"),
+                        false,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.healthcheck_container(health_id.clone(), cx))
+                    }),
                 );
             }
             if capabilities.kube_generation {
                 let c = client.clone();
                 buttons = buttons.child(
-                    Button::new("generate-container-yaml")
-                        .outline()
-                        .small()
-                        .label(gettext("Kubernetes YAML"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.generate_kube_yaml(id.clone(), false, cx))
-                        }),
+                    toolbar_button(
+                        "generate-container-yaml",
+                        gpui_kit_assets::IconName::Code,
+                        gettext("Kubernetes YAML"),
+                        false,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.generate_kube_yaml(id.clone(), false, cx))
+                    }),
                 );
             }
             buttons.into_any_element()
@@ -762,35 +771,41 @@ pub fn render_details_view(
             let id = id.clone();
             h_flex()
                 .child(
-                    Button::new("generate-pod-yaml")
-                        .outline()
-                        .small()
-                        .label(gettext("Kubernetes YAML"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.generate_kube_yaml(id.clone(), true, cx))
-                        }),
+                    toolbar_button(
+                        "generate-pod-yaml",
+                        gpui_kit_assets::IconName::Code,
+                        gettext("Kubernetes YAML"),
+                        false,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.generate_kube_yaml(id.clone(), true, cx))
+                    }),
                 )
                 .into_any_element()
         }
         SelectedItem::Image(id) => {
             let c = client.clone();
             let tag_id = id.clone();
-            let add_tag = Button::new("tag-image")
-                .outline()
-                .small()
-                .label(gettext("Add Tag"))
-                .on_click(move |_, window, cx| {
-                    dialogs::open_image_tag_dialog(c.clone(), tag_id.clone(), window, cx)
-                });
+            let add_tag = toolbar_button(
+                "tag-image",
+                gpui_kit_assets::IconName::Tag,
+                gettext("Add Tag"),
+                false,
+            )
+            .on_click(move |_, window, cx| {
+                dialogs::open_image_tag_dialog(c.clone(), tag_id.clone(), window, cx)
+            });
             let c = client.clone();
             let untag_id = id.clone();
-            let remove_tag = Button::new("untag-image")
-                .ghost()
-                .small()
-                .label(gettext("Remove Tag"))
-                .on_click(move |_, window, cx| {
-                    dialogs::open_image_untag_dialog(c.clone(), untag_id.clone(), window, cx)
-                });
+            let remove_tag = toolbar_button(
+                "untag-image",
+                gpui_kit_assets::IconName::TagX,
+                gettext("Remove Tag"),
+                false,
+            )
+            .on_click(move |_, window, cx| {
+                dialogs::open_image_untag_dialog(c.clone(), untag_id.clone(), window, cx)
+            });
             let c = client.clone();
             let push_id = id.clone();
             h_flex()
@@ -798,13 +813,15 @@ pub fn render_details_view(
                 .child(add_tag)
                 .child(remove_tag)
                 .child(
-                    Button::new("push-image")
-                        .primary()
-                        .small()
-                        .label(gettext("Push"))
-                        .on_click(move |_, window, cx| {
-                            dialogs::open_push_image_dialog(c.clone(), push_id.clone(), window, cx)
-                        }),
+                    toolbar_button(
+                        "push-image",
+                        gpui_kit_assets::IconName::ArrowUp,
+                        gettext("Push"),
+                        true,
+                    )
+                    .on_click(move |_, window, cx| {
+                        dialogs::open_push_image_dialog(c.clone(), push_id.clone(), window, cx)
+                    }),
                 )
                 .into_any_element()
         }
@@ -821,75 +838,84 @@ pub fn render_details_view(
                 .find(|container| container.id == id)
                 .map(|container| ContainerStatus::from(container.status))
                 .unwrap_or(ContainerStatus::Unknown);
-            let mut controls = h_flex().items_center().justify_center().gap(px(8.0));
+            let mut controls = h_flex()
+                .items_center()
+                .flex_wrap()
+                .justify_end()
+                .gap(px(6.0));
             if status.can_start() {
                 let c = client.clone();
                 let action_id = id.clone();
                 controls = controls.child(
-                    Button::new("details-start-container")
-                        .primary()
-                        .small()
-                        .icon(IconName::Play)
-                        .accessibility_label(gettext("Start container"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.start_container(action_id.clone(), cx));
-                        }),
+                    icon_action_button(
+                        "details-start-container",
+                        IconName::Play,
+                        gettext("Start container"),
+                        IconActionTone::Primary,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.start_container(action_id.clone(), cx));
+                    }),
                 );
             }
             if status.can_restart() {
                 let c = client.clone();
                 let action_id = id.clone();
                 controls = controls.child(
-                    Button::new("details-restart-container")
-                        .ghost()
-                        .small()
-                        .icon(IconName::RefreshCw)
-                        .accessibility_label(gettext("Restart container"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.restart_container(action_id.clone(), cx));
-                        }),
+                    icon_action_button(
+                        "details-restart-container",
+                        IconName::RefreshCw,
+                        gettext("Restart container"),
+                        IconActionTone::Quiet,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.restart_container(action_id.clone(), cx));
+                    }),
                 );
             }
             if status.can_stop() {
                 let c = client.clone();
                 let action_id = id.clone();
                 controls = controls.child(
-                    Button::new("details-stop-container")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Square)
-                        .accessibility_label(gettext("Stop container"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.stop_container(action_id.clone(), cx));
-                        }),
+                    icon_action_button(
+                        "details-stop-container",
+                        IconName::Square,
+                        gettext("Stop container"),
+                        IconActionTone::Quiet,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.stop_container(action_id.clone(), cx));
+                    }),
                 );
             }
             if status.can_pause() {
                 let c = client.clone();
                 let action_id = id.clone();
                 controls = controls.child(
-                    Button::new("details-pause-container")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Pause)
-                        .accessibility_label(gettext("Pause container"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.pause_container(action_id.clone(), cx));
-                        }),
+                    icon_action_button(
+                        "details-pause-container",
+                        IconName::Pause,
+                        gettext("Pause container"),
+                        IconActionTone::Quiet,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.pause_container(action_id.clone(), cx));
+                    }),
                 );
             }
             if status.can_resume() {
                 let c = client.clone();
                 let action_id = id.clone();
                 controls = controls.child(
-                    Button::new("details-resume-container")
-                        .ghost()
-                        .small()
-                        .icon(IconName::Play)
-                        .accessibility_label(gettext("Resume container"))
-                        .on_click(move |_, _, cx| {
-                            c.update(cx, |c, cx| c.unpause_container(action_id.clone(), cx));
-                        }),
+                    icon_action_button(
+                        "details-resume-container",
+                        IconName::Play,
+                        gettext("Resume container"),
+                        IconActionTone::Primary,
+                    )
+                    .on_click(move |_, _, cx| {
+                        c.update(cx, |c, cx| c.unpause_container(action_id.clone(), cx));
+                    }),
                 );
             }
             if status.can_force_delete() {
@@ -897,97 +923,102 @@ pub fn render_details_view(
                 let action_id = id.clone();
                 let name = header_title.clone();
                 controls = controls.child(
-                    Button::new("details-delete-container")
-                        .danger()
-                        .small()
-                        .icon(IconName::Delete)
-                        .accessibility_label(gettext("Delete container"))
-                        .on_click(move |_, window, cx| {
-                            let c2 = c.clone();
-                            let delete_id = action_id.clone();
-                            dialogs::open_confirm_dialog(
-                                gettext("Delete Container"),
-                                format!("{} {name}?", gettext("Delete")),
-                                gettext("Delete"),
-                                move |cx| {
-                                    c2.update(cx, |c, cx| {
-                                        c.delete_container(delete_id.clone(), true, cx)
-                                    })
-                                },
-                                window,
-                                cx,
-                            );
-                        }),
+                    icon_action_button(
+                        "details-delete-container",
+                        gpui_kit_assets::IconName::Trash,
+                        gettext("Delete container"),
+                        IconActionTone::Danger,
+                    )
+                    .on_click(move |_, window, cx| {
+                        let c2 = c.clone();
+                        let delete_id = action_id.clone();
+                        dialogs::open_confirm_dialog(
+                            gettext("Delete Container"),
+                            format!("{} {name}?", gettext("Delete")),
+                            gettext("Delete"),
+                            move |cx| {
+                                c2.update(cx, |c, cx| {
+                                    c.delete_container(delete_id.clone(), true, cx)
+                                })
+                            },
+                            window,
+                            cx,
+                        );
+                    }),
                 );
             }
             controls.into_any_element()
         }
         _ => div().into_any_element(),
     };
+    let has_secondary_actions = matches!(
+        selected,
+        SelectedItem::Container(_) | SelectedItem::Image(_)
+    ) || matches!(selected, SelectedItem::Pod(_) if capabilities.kube_generation);
 
-    let (body, secondary_actions) = if is_container && active_tab == DetailsTab::Overview {
-        (
-            v_flex()
-                .w_full()
-                .gap(px(12.0))
-                .child(body)
-                .child(
-                    v_flex()
-                        .gap(px(8.0))
-                        .p(px(12.0))
-                        .rounded(px(8.0))
-                        .border_1()
-                        .border_color(border_color)
-                        .child(div().font_semibold().text_sm().child(gettext("Tools")))
-                        .child(actions),
-                )
-                .into_any_element(),
-            div().into_any_element(),
-        )
-    } else {
-        (body, actions)
-    };
+    let (body, secondary_actions) = (body, actions);
 
-    v_flex()
-        .w_full()
-        .h_full()
+    page_shell()
         .max_w(px(640.0))
-        .min_w_0()
-        .min_h_0()
-        .p(px(20.0))
-        .gap(px(12.0))
+        .self_center()
         .child(
             v_flex()
                 .w_full()
                 .gap(px(10.0))
                 .child(
-                    h_flex().w_full().items_center().justify_between().child(
-                        h_flex()
-                            .items_center()
-                            .gap(px(12.0))
-                            .child(
-                                Button::new("details-back")
-                                    .outline()
-                                    .small()
-                                    .label(format!("← {}", gettext("Back")))
-                                    .on_click(move |_, _, cx| on_back(cx)),
-                            )
-                            .child(
+                    h_flex()
+                        .w_full()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0))
+                        .child(
+                            h_flex()
+                                .min_w_0()
+                                .items_center()
+                                .gap(px(10.0))
+                                .child(
+                                    back_button("details-back", gettext("Back"))
+                                        .on_click(move |_, _, cx| on_back(cx)),
+                                )
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .text_xl()
+                                        .font_semibold()
+                                        .text_ellipsis()
+                                        .child(SharedString::from(header_title)),
+                                ),
+                        )
+                        .when(is_container, |header| {
+                            header.child(
                                 div()
-                                    .min_w_0()
-                                    .text_xl()
-                                    .font_semibold()
-                                    .child(SharedString::from(header_title)),
-                            ),
-                    ),
+                                    .p(px(4.0))
+                                    .rounded(px(10.0))
+                                    .border_1()
+                                    .border_color(border_color)
+                                    .bg(theme.secondary)
+                                    .child(controls),
+                            )
+                        }),
                 )
-                .child(div().w_full().child(controls))
                 .child(
                     h_flex()
                         .w_full()
                         .flex_wrap()
+                        .items_center()
                         .gap(px(8.0))
-                        .child(secondary_actions),
+                        .when(has_secondary_actions, |row| {
+                            row.child(
+                                div()
+                                    .p(px(4.0))
+                                    .rounded(px(10.0))
+                                    .border_1()
+                                    .border_color(border_color)
+                                    .bg(theme.secondary)
+                                    .child(secondary_actions),
+                            )
+                        }),
                 )
                 .child(
                     div()
