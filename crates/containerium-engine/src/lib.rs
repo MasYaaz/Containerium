@@ -8,7 +8,6 @@ use futures::StreamExt;
 use futures::TryStreamExt;
 use futures::stream::BoxStream;
 
-
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(untagged)]
 pub enum Response<D, P> {

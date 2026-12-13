@@ -1,11 +1,11 @@
 use super::*;
 
 pub fn render_settings_panel(
-    settings: &pods_core::settings::AppSettings,
+    settings: &containerium_core::settings::AppSettings,
     registry_input: &Entity<InputState>,
     on_save: impl Fn(&mut App) + 'static,
     on_toggle: impl Fn(&'static str, bool, &mut App) + 'static,
-    on_theme: impl Fn(pods_core::settings::AppThemeMode, &mut gpui::Window, &mut App) + 'static,
+    on_theme: impl Fn(containerium_core::settings::AppThemeMode, &mut gpui::Window, &mut App) + 'static,
     cx: &App,
 ) -> impl IntoElement {
     let border = cx.theme().border;
@@ -71,7 +71,7 @@ pub fn render_settings_panel(
                                             Button::new("settings-theme-system")
                                                 .outline()
                                                 .when(
-                                                    mode == pods_core::settings::AppThemeMode::System,
+                                                    mode == containerium_core::settings::AppThemeMode::System,
                                                     |button| button.primary(),
                                                 )
                                                 .label(gettext("System"))
@@ -79,7 +79,7 @@ pub fn render_settings_panel(
                                                     let on_theme = on_theme.clone();
                                                     move |_, window, cx| {
                                                         on_theme(
-                                                            pods_core::settings::AppThemeMode::System,
+                                                            containerium_core::settings::AppThemeMode::System,
                                                             window,
                                                             cx,
                                                         )
@@ -90,7 +90,7 @@ pub fn render_settings_panel(
                                             Button::new("settings-theme-light")
                                                 .outline()
                                                 .when(
-                                                    mode == pods_core::settings::AppThemeMode::Light,
+                                                    mode == containerium_core::settings::AppThemeMode::Light,
                                                     |button| button.primary(),
                                                 )
                                                 .label(gettext("Light"))
@@ -98,7 +98,7 @@ pub fn render_settings_panel(
                                                     let on_theme = on_theme.clone();
                                                     move |_, window, cx| {
                                                         on_theme(
-                                                            pods_core::settings::AppThemeMode::Light,
+                                                            containerium_core::settings::AppThemeMode::Light,
                                                             window,
                                                             cx,
                                                         )
@@ -109,13 +109,13 @@ pub fn render_settings_panel(
                                             Button::new("settings-theme-dark")
                                                 .outline()
                                                 .when(
-                                                    mode == pods_core::settings::AppThemeMode::Dark,
+                                                    mode == containerium_core::settings::AppThemeMode::Dark,
                                                     |button| button.primary(),
                                                 )
                                                 .label(gettext("Dark"))
                                                 .on_click(move |_, window, cx| {
                                                     on_theme(
-                                                        pods_core::settings::AppThemeMode::Dark,
+                                                        containerium_core::settings::AppThemeMode::Dark,
                                                         window,
                                                         cx,
                                                     )

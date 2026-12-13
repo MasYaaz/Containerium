@@ -5,11 +5,11 @@ use gpui::Context;
 use gpui::Entity;
 use gpui::EventEmitter;
 use indexmap::IndexMap;
-use pods_core::domain::ConnectionInfo;
-use pods_core::i18n::gettext_f;
-use pods_core::rt::Promise;
-use pods_core::settings::AppSettings;
-use pods_engine::Engine;
+use containerium_core::domain::ConnectionInfo;
+use containerium_core::i18n::gettext_f;
+use containerium_core::rt::Promise;
+use containerium_core::settings::AppSettings;
+use containerium_engine::Engine;
 
 use super::ClientEntity;
 

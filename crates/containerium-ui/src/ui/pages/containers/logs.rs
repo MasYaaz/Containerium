@@ -22,10 +22,10 @@ use gpui_component::input::Input;
 use gpui_component::input::InputState;
 use gpui_component::v_flex;
 use gpui_component::v_virtual_list;
-use pods_core::i18n::gettext;
-use pods_core::rt::Pipe;
-use pods_engine::Engine;
-use pods_engine::opts::LogsOpts;
+use containerium_core::i18n::gettext;
+use containerium_core::rt::Pipe;
+use containerium_engine::Engine;
+use containerium_engine::opts::LogsOpts;
 
 pub struct LogViewerEntity {
     engine: Engine,

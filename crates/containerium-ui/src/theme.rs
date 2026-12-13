@@ -2,7 +2,7 @@ use gpui::App;
 use gpui::Window;
 use gpui_component::Theme;
 use gpui_component::ThemeMode;
-use pods_core::settings::AppThemeMode;
+use containerium_core::settings::AppThemeMode;
 
 pub(crate) fn initialize(mode: AppThemeMode, cx: &mut App) {
     match mode {

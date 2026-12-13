@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) mod actions;
-pub(super) mod details;
+pub(crate) mod details;
 pub(crate) mod dialogs;
 mod list;
 

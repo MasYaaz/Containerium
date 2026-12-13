@@ -1,4 +1,3 @@
-
 pub type Event = crate::Response<bollard::plugin::EventMessage, podman_api::models::Event>;
 
 impl Event {

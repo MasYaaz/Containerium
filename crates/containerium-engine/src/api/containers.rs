@@ -8,7 +8,6 @@ use futures::future;
 use futures::stream;
 use futures::stream::BoxStream;
 
-
 pub enum Containers {
     Docker(bollard::Docker),
     Podman(podman_api::api::Containers),
@@ -27,10 +26,7 @@ impl Containers {
 }
 
 impl Containers {
-    pub async fn create(
-        &self,
-        opts: crate::opts::ContainerCreateOpts,
-    ) -> anyhow::Result<String> {
+    pub async fn create(&self, opts: crate::opts::ContainerCreateOpts) -> anyhow::Result<String> {
         match self {
             Self::Docker(docker) => {
                 let (opts, config) = opts.into();

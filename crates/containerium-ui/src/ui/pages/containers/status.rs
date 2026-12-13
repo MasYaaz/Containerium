@@ -1,6 +1,6 @@
 use gpui_component::tag::Tag;
-use pods_core::domain::ContainerStatus;
-use pods_core::i18n::gettext;
+use containerium_core::domain::ContainerStatus;
+use containerium_core::i18n::gettext;
 
 use crate::ui::components::status_badge::{StatusBadgeTone, status_badge};
 

@@ -2,6 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::AnyElement;
 use gpui::App;
+use gpui::Entity;
 use gpui::IntoElement;
 use gpui::ParentElement;
 use gpui::SharedString;
@@ -9,19 +10,26 @@ use gpui::Styled;
 use gpui::div;
 use gpui::prelude::*;
 use gpui::px;
+use gpui_component::ActiveTheme;
+use gpui_component::IconName;
 use gpui_component::Sizable;
 use gpui_component::StyledExt;
 use gpui_component::button::Button;
 use gpui_component::h_flex;
 use gpui_component::progress::Progress;
 use gpui_component::v_flex;
-use pods_core::domain::ContainerStatus;
-use pods_core::i18n::gettext;
-use pods_engine::dto;
+use containerium_core::domain::ContainerStatus;
+use containerium_core::i18n::gettext;
+use containerium_engine::dto;
 
 use super::super::super::components::property_table;
 
 use crate::state::ClientEntity;
+use crate::ui::components::DetailTab;
+use crate::ui::components::terminal_view::TerminalEntity;
+use crate::ui::components::{detail_header, detail_page, detail_tabs};
+use crate::ui::pages::containers::logs::LogViewerEntity;
+use crate::ui::pages::inspect::InspectViewerEntity;
 
 use super::super::container_summary;
 use super::super::{format_bytes, short_id};
@@ -334,6 +342,114 @@ pub(in crate::ui::pages) fn overview(
         }
     }
     overview.into_any_element()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_detail(
+    client: Entity<ClientEntity>,
+    id: &str,
+    active_tab: DetailTab,
+    stats: Option<&dto::ContainerStats>,
+    network_rates: Option<(u64, u64)>,
+    top: Option<&dto::Top>,
+    log_viewer: Option<&Entity<LogViewerEntity>>,
+    terminal_view: Option<&Entity<TerminalEntity>>,
+    inspect_viewer: Option<&Entity<InspectViewerEntity>>,
+    on_back: impl Fn(&mut App) + 'static,
+    on_switch_tab: impl Fn(DetailTab, &mut gpui::Window, &mut App) + Clone + 'static,
+    on_refresh_monitoring: impl Fn(String, &mut App) + 'static,
+    cx: &App,
+) -> impl IntoElement {
+    let client_ref = client.read(cx);
+    let found = client_ref
+        .containers()
+        .iter()
+        .find(|container| &container_summary(container).id == id);
+    let summary = found.map(|container| container_summary(container));
+    let title = summary
+        .map(|container| container.name.clone())
+        .unwrap_or_else(|| short_id(id).to_owned());
+    let status = summary
+        .map(|container| ContainerStatus::from(container.status))
+        .unwrap_or(ContainerStatus::Unknown);
+    let inspection = found.and_then(|container| match container {
+        dto::Container::Inspection(inspection) => Some(&inspection.details),
+        dto::Container::Summary(_) => None,
+    });
+    let has_healthcheck = summary.is_some_and(|container| {
+        matches!(
+            container.health_status,
+            dto::HealthStatus::Healthy | dto::HealthStatus::Starting | dto::HealthStatus::Unhealthy
+        )
+    }) || inspection.is_some_and(|details| details.health_config.is_some());
+    let capabilities = client_ref.capabilities().clone();
+    let theme = cx.theme();
+    let tabs_spec = {
+        let mut tabs = vec![
+            (
+                DetailTab::Overview,
+                IconName::LayoutDashboard,
+                gettext("Overview").into(),
+            ),
+            (DetailTab::Logs, IconName::FileText, gettext("Logs").into()),
+        ];
+        if status == ContainerStatus::Running {
+            tabs.push((
+                DetailTab::Terminal,
+                IconName::SquareTerminal,
+                gettext("Terminal").into(),
+            ));
+        }
+        tabs.push((
+            DetailTab::Inspect,
+            IconName::Inspector,
+            gettext("Inspect").into(),
+        ));
+        tabs
+    };
+    let tabs = detail_tabs(active_tab, &tabs_spec, on_switch_tab);
+    let c = client.clone();
+    let controls = super::actions::controls(c, id.to_owned(), title.clone(), status);
+    let actions = super::actions::secondary_actions(
+        client.clone(),
+        id.to_owned(),
+        title.clone(),
+        has_healthcheck,
+        capabilities.manual_health_check,
+        capabilities.kube_generation,
+    );
+    let header = detail_header(
+        title,
+        Some(controls),
+        Some(actions),
+        tabs,
+        theme.border,
+        theme.secondary,
+        on_back,
+    );
+    let body = match active_tab {
+        DetailTab::Overview => overview(
+            &client_ref,
+            id,
+            stats,
+            network_rates,
+            top,
+            theme.border,
+            theme.muted_foreground,
+            on_refresh_monitoring,
+        ),
+        DetailTab::Logs => log_viewer
+            .map(|viewer| viewer.clone().into_any_element())
+            .unwrap_or_else(|| div().into_any_element()),
+        DetailTab::Terminal => terminal_view
+            .map(|viewer| viewer.clone().into_any_element())
+            .unwrap_or_else(|| div().into_any_element()),
+        DetailTab::Inspect => inspect_viewer
+            .map(|viewer| viewer.clone().into_any_element())
+            .unwrap_or_else(|| div().into_any_element()),
+        DetailTab::History => div().into_any_element(),
+    };
+    detail_page(header, body)
 }
 
 fn format_age(seconds: u64) -> String {

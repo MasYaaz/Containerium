@@ -5,7 +5,6 @@ use futures::TryStreamExt;
 use futures::future;
 use futures::stream::BoxStream;
 
-
 pub enum Image {
     Docker { docker: bollard::Docker, id: String },
     Podman(podman_api::api::Image),

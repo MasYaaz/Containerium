@@ -2,8 +2,8 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement, ParentElement, px};
 use gpui_component::h_flex;
 use gpui_kit_assets::IconName;
-use pods_core::domain::ContainerStatus;
-use pods_core::i18n::gettext;
+use containerium_core::domain::ContainerStatus;
+use containerium_core::i18n::gettext;
 
 use super::dialogs as container_dialogs;
 use crate::state::ClientEntity;

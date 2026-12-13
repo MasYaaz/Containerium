@@ -1,5 +1,5 @@
 use gpui_component::tag::Tag;
-use pods_core::domain::PodStatus;
+use containerium_core::domain::PodStatus;
 
 use crate::ui::components::status_badge::{StatusBadgeTone, status_badge};
 

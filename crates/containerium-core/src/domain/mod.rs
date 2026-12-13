@@ -48,11 +48,11 @@ pub enum EngineType {
     Podman,
 }
 
-impl From<&pods_engine::Engine> for EngineType {
-    fn from(value: &pods_engine::Engine) -> Self {
+impl From<&containerium_engine::Engine> for EngineType {
+    fn from(value: &containerium_engine::Engine) -> Self {
         match *value {
-            pods_engine::Engine::Docker(_) => Self::Docker,
-            pods_engine::Engine::Podman(_) => Self::Podman,
+            containerium_engine::Engine::Docker(_) => Self::Docker,
+            containerium_engine::Engine::Podman(_) => Self::Podman,
         }
     }
 }
@@ -75,13 +75,13 @@ pub enum ContainerHealthStatus {
     Unhealthy,
 }
 
-impl From<pods_engine::dto::HealthStatus> for ContainerHealthStatus {
-    fn from(value: pods_engine::dto::HealthStatus) -> Self {
+impl From<containerium_engine::dto::HealthStatus> for ContainerHealthStatus {
+    fn from(value: containerium_engine::dto::HealthStatus) -> Self {
         match value {
-            pods_engine::dto::HealthStatus::Healthy => Self::Healthy,
-            pods_engine::dto::HealthStatus::Starting => Self::Starting,
-            pods_engine::dto::HealthStatus::Unconfigured => Self::Unconfigured,
-            pods_engine::dto::HealthStatus::Unhealthy => Self::Unhealthy,
+            containerium_engine::dto::HealthStatus::Healthy => Self::Healthy,
+            containerium_engine::dto::HealthStatus::Starting => Self::Starting,
+            containerium_engine::dto::HealthStatus::Unconfigured => Self::Unconfigured,
+            containerium_engine::dto::HealthStatus::Unhealthy => Self::Unhealthy,
         }
     }
 }
@@ -106,13 +106,13 @@ pub enum ContainerRestartPolicy {
     UnlessStopped,
 }
 
-impl From<pods_engine::dto::RestartPolicy> for ContainerRestartPolicy {
-    fn from(value: pods_engine::dto::RestartPolicy) -> Self {
+impl From<containerium_engine::dto::RestartPolicy> for ContainerRestartPolicy {
+    fn from(value: containerium_engine::dto::RestartPolicy) -> Self {
         match value {
-            pods_engine::dto::RestartPolicy::Always => Self::Always,
-            pods_engine::dto::RestartPolicy::No => Self::No,
-            pods_engine::dto::RestartPolicy::OnFailure => Self::OnFailure,
-            pods_engine::dto::RestartPolicy::UnlessStopped => Self::UnlessStopped,
+            containerium_engine::dto::RestartPolicy::Always => Self::Always,
+            containerium_engine::dto::RestartPolicy::No => Self::No,
+            containerium_engine::dto::RestartPolicy::OnFailure => Self::OnFailure,
+            containerium_engine::dto::RestartPolicy::UnlessStopped => Self::UnlessStopped,
         }
     }
 }
@@ -204,21 +204,21 @@ impl PartialOrd for ContainerStatus {
     }
 }
 
-impl From<pods_engine::dto::ContainerStatus> for ContainerStatus {
-    fn from(value: pods_engine::dto::ContainerStatus) -> Self {
+impl From<containerium_engine::dto::ContainerStatus> for ContainerStatus {
+    fn from(value: containerium_engine::dto::ContainerStatus) -> Self {
         match value {
-            pods_engine::dto::ContainerStatus::Configured => Self::Configured,
-            pods_engine::dto::ContainerStatus::Created => Self::Created,
-            pods_engine::dto::ContainerStatus::Dead => Self::Dead,
-            pods_engine::dto::ContainerStatus::Exited => Self::Exited,
-            pods_engine::dto::ContainerStatus::Initialized => Self::Initialized,
-            pods_engine::dto::ContainerStatus::Paused => Self::Paused,
-            pods_engine::dto::ContainerStatus::Removing => Self::Removing,
-            pods_engine::dto::ContainerStatus::Restarting => Self::Restarting,
-            pods_engine::dto::ContainerStatus::Running => Self::Running,
-            pods_engine::dto::ContainerStatus::Stopped => Self::Stopped,
-            pods_engine::dto::ContainerStatus::Stopping => Self::Stopping,
-            pods_engine::dto::ContainerStatus::Unknown => Self::Unknown,
+            containerium_engine::dto::ContainerStatus::Configured => Self::Configured,
+            containerium_engine::dto::ContainerStatus::Created => Self::Created,
+            containerium_engine::dto::ContainerStatus::Dead => Self::Dead,
+            containerium_engine::dto::ContainerStatus::Exited => Self::Exited,
+            containerium_engine::dto::ContainerStatus::Initialized => Self::Initialized,
+            containerium_engine::dto::ContainerStatus::Paused => Self::Paused,
+            containerium_engine::dto::ContainerStatus::Removing => Self::Removing,
+            containerium_engine::dto::ContainerStatus::Restarting => Self::Restarting,
+            containerium_engine::dto::ContainerStatus::Running => Self::Running,
+            containerium_engine::dto::ContainerStatus::Stopped => Self::Stopped,
+            containerium_engine::dto::ContainerStatus::Stopping => Self::Stopping,
+            containerium_engine::dto::ContainerStatus::Unknown => Self::Unknown,
         }
     }
 }
@@ -320,19 +320,19 @@ impl PartialOrd for PodStatus {
     }
 }
 
-impl From<pods_engine::dto::PodStatus> for PodStatus {
-    fn from(value: pods_engine::dto::PodStatus) -> Self {
+impl From<containerium_engine::dto::PodStatus> for PodStatus {
+    fn from(value: containerium_engine::dto::PodStatus) -> Self {
         match value {
-            pods_engine::dto::PodStatus::Created => Self::Created,
-            pods_engine::dto::PodStatus::Dead => Self::Dead,
-            pods_engine::dto::PodStatus::Degraded => Self::Degraded,
-            pods_engine::dto::PodStatus::Error => Self::Error,
-            pods_engine::dto::PodStatus::Exited => Self::Exited,
-            pods_engine::dto::PodStatus::Paused => Self::Paused,
-            pods_engine::dto::PodStatus::Restarting => Self::Restarting,
-            pods_engine::dto::PodStatus::Running => Self::Running,
-            pods_engine::dto::PodStatus::Stopped => Self::Stopped,
-            pods_engine::dto::PodStatus::Unknown => Self::Unknown,
+            containerium_engine::dto::PodStatus::Created => Self::Created,
+            containerium_engine::dto::PodStatus::Dead => Self::Dead,
+            containerium_engine::dto::PodStatus::Degraded => Self::Degraded,
+            containerium_engine::dto::PodStatus::Error => Self::Error,
+            containerium_engine::dto::PodStatus::Exited => Self::Exited,
+            containerium_engine::dto::PodStatus::Paused => Self::Paused,
+            containerium_engine::dto::PodStatus::Restarting => Self::Restarting,
+            containerium_engine::dto::PodStatus::Running => Self::Running,
+            containerium_engine::dto::PodStatus::Stopped => Self::Stopped,
+            containerium_engine::dto::PodStatus::Unknown => Self::Unknown,
         }
     }
 }

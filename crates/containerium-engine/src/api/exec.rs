@@ -1,4 +1,3 @@
-
 pub enum Exec {
     Docker { docker: bollard::Docker, id: String },
     Podman(podman_api::api::Exec),

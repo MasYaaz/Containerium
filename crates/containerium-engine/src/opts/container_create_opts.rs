@@ -3,7 +3,6 @@ use std::fmt;
 
 use smart_default::SmartDefault;
 
-
 #[derive(Clone, SmartDefault)]
 pub struct ContainerCreateOpts {
     pub cmd: Option<Vec<String>>,

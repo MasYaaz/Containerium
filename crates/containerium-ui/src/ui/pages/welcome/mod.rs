@@ -22,7 +22,7 @@ use gpui_component::h_flex;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
 use gpui_component::v_flex;
-use pods_core::i18n::gettext;
+use containerium_core::i18n::gettext;
 
 use crate::state::ConnectionManagerEntity;
 

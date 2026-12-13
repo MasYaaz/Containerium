@@ -28,12 +28,12 @@ use gpui_component::spinner::Spinner;
 use gpui_component::tag::Tag;
 use gpui_component::v_flex;
 use gpui_component::v_virtual_list;
-use pods_core::domain::ActionState;
-use pods_core::domain::ContainerStatus;
-use pods_core::domain::PodStatus;
-use pods_core::i18n::gettext;
-use pods_engine::dto;
-use pods_engine::opts;
+use containerium_core::domain::ActionState;
+use containerium_core::domain::ContainerStatus;
+use containerium_core::domain::PodStatus;
+use containerium_core::i18n::gettext;
+use containerium_engine::dto;
+use containerium_engine::opts;
 
 use crate::state::ClientEntity;
 
@@ -92,7 +92,6 @@ pub(crate) fn container_summary(container: &dto::Container) -> &dto::ContainerSu
 
 mod activity_log;
 pub(crate) mod containers;
-mod details;
 mod engine_info;
 mod image_search;
 pub(crate) mod images;
@@ -104,7 +103,6 @@ pub(crate) mod welcome;
 
 pub use activity_log::render_activity_log_panel;
 pub use containers::render_containers_panel;
-pub use details::{DetailsTab, render_details_view};
 pub use engine_info::render_info_panel;
 pub use image_search::render_image_search_panel;
 pub use images::render_images_panel;

@@ -1,4 +1,3 @@
-
 pub enum Pod {
     Summary(crate::dto::PodSummary),
     Inspection(crate::dto::PodInspection),

@@ -3,7 +3,6 @@ use futures::TryStreamExt;
 use futures::stream;
 use futures::stream::BoxStream;
 
-
 #[allow(clippy::large_enum_variant)]
 pub enum Pod {
     Docker,
@@ -103,10 +102,7 @@ impl Pod {
         }
     }
 
-    pub fn top_stream(
-        &self,
-        delay: usize,
-    ) -> BoxStream<'_, anyhow::Result<crate::dto::Top>> {
+    pub fn top_stream(&self, delay: usize) -> BoxStream<'_, anyhow::Result<crate::dto::Top>> {
         match self {
             Self::Docker => {
                 stream::once(

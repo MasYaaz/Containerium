@@ -25,10 +25,7 @@ impl Container {
 }
 
 impl Container {
-    pub async fn commit(
-        &self,
-        opts: crate::opts::ContainerCommitOpts,
-    ) -> anyhow::Result<()> {
+    pub async fn commit(&self, opts: crate::opts::ContainerCommitOpts) -> anyhow::Result<()> {
         match self {
             Self::Docker { docker, id } => docker
                 .commit_container(
@@ -274,10 +271,7 @@ impl Container {
         }
     }
 
-    pub fn top_stream(
-        &self,
-        delay: usize,
-    ) -> BoxStream<'_, anyhow::Result<crate::dto::Top>> {
+    pub fn top_stream(&self, delay: usize) -> BoxStream<'_, anyhow::Result<crate::dto::Top>> {
         match self {
             Self::Docker { docker, id } => async_stream::stream! {
                 let mut timer = tokio::time::interval(Duration::from_secs(delay as u64));

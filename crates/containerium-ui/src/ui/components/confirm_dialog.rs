@@ -8,7 +8,7 @@ use gpui_component::WindowExt;
 use gpui_component::button::Button;
 use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
-use pods_core::i18n::gettext;
+use containerium_core::i18n::gettext;
 
 pub fn open_prune_confirm_dialog(
     title: String,

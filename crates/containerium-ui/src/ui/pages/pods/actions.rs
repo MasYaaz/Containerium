@@ -4,7 +4,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement};
 use gpui_component::h_flex;
 use gpui_kit_assets::IconName;
-use pods_core::i18n::gettext;
+use containerium_core::i18n::gettext;
 
 pub(in crate::ui::pages) fn secondary_actions(
     client: Entity<ClientEntity>,

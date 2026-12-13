@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use smart_default::SmartDefault;
 
-
 #[derive(Clone, SmartDefault)]
 pub struct PodCreateOpts {
     pub create_cmd: Option<Vec<String>>,

@@ -16,9 +16,9 @@ use gpui_component::input::Editor;
 use gpui_component::input::EditorState;
 use gpui_component::spinner::Spinner;
 use gpui_component::v_flex;
-use pods_core::i18n::gettext;
-use pods_core::rt::Promise;
-use pods_engine::Engine;
+use containerium_core::i18n::gettext;
+use containerium_core::rt::Promise;
+use containerium_engine::Engine;
 
 #[derive(Debug, Clone)]
 pub enum InspectTarget {

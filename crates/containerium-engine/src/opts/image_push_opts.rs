@@ -1,4 +1,3 @@
-
 #[derive(Clone, Default)]
 pub struct ImagePushOpts {
     pub credentials: Option<crate::auth::Credentials>,

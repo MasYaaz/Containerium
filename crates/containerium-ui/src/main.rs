@@ -7,8 +7,8 @@ mod ui;
 use std::str::FromStr;
 
 use gpui::Application;
-use pods_core::i18n;
-use pods_core::settings::AppSettings;
+use containerium_core::i18n;
+use containerium_core::settings::AppSettings;
 
 use self::assets::Assets;
 
@@ -23,7 +23,7 @@ fn main() {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-V" | "--version" => {
-                println!("containerium {}", pods_core::VERSION);
+                println!("containerium {}", containerium_core::VERSION);
                 return;
             }
             "--log-level" => {

@@ -1,4 +1,3 @@
-
 pub enum Volumes {
     Docker(bollard::Docker),
     Podman(podman_api::api::Volumes),
@@ -17,10 +16,7 @@ impl Volumes {
 }
 
 impl Volumes {
-    pub async fn create(
-        &self,
-        opts: crate::opts::VolumeCreateOpts,
-    ) -> anyhow::Result<String> {
+    pub async fn create(&self, opts: crate::opts::VolumeCreateOpts) -> anyhow::Result<String> {
         match self {
             Self::Docker(docker) => docker
                 .create_volume(opts)

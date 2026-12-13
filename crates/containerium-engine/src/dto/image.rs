@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-
 pub enum Image {
     Summary(crate::dto::ImageSummary),
     Inspection(crate::dto::ImageInspection),

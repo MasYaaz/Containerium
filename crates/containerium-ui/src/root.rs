@@ -1,8 +1,7 @@
-mod panels;
-
 use std::collections::HashMap;
 use std::time::Duration;
 
+use gpui::AnyElement;
 use gpui::App;
 use gpui::Context;
 use gpui::Entity;
@@ -19,33 +18,26 @@ use gpui::px;
 use gpui_component::ActiveTheme;
 use gpui_component::IconName;
 use gpui_component::Root;
-use gpui_component::Sizable;
 use gpui_component::StyledExt;
 use gpui_component::TitleBar;
 use gpui_component::WindowExt;
-use gpui_component::button::Button;
-use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
 use gpui_component::input::InputState;
 use gpui_component::notification::Notification;
-use gpui_component::sidebar::SidebarMenu;
-use gpui_component::sidebar::SidebarMenuItem;
-use gpui_component::sidebar::SidebarToggleButton;
 use gpui_component::spinner::Spinner;
 use gpui_component::v_flex;
-use pods_core::i18n::gettext;
-use pods_core::settings::AppSettings;
-use pods_engine::dto;
+use containerium_core::i18n::gettext;
+use containerium_core::settings::AppSettings;
+use containerium_engine::dto;
 
 use crate::state::ClientEntity;
 use crate::state::ClientEvent;
 use crate::state::ConnectionManagerEntity;
 use crate::state::ConnectionManagerEvent;
 
-use crate::ui::components::count_badge;
+use crate::ui::components::DetailTab;
 use crate::ui::components::terminal_view::TerminalEntity;
 use crate::ui::pages;
-use crate::ui::pages::DetailsTab;
 use crate::ui::pages::PanelTab;
 use crate::ui::pages::SelectedItem;
 use crate::ui::pages::containers::logs::LogViewerEntity;
@@ -59,7 +51,7 @@ pub struct PodsApp {
     active_tab: PanelTab,
     sidebar_collapsed: bool,
     selected_item: SelectedItem,
-    details_tab: DetailsTab,
+    details_tab: DetailTab,
     only_running: bool,
     container_sort_by_image: bool,
     container_sort_descending: bool,
@@ -103,7 +95,7 @@ impl PodsApp {
         let image_search_sub = cx.observe(&image_search_input, |_, _, cx| cx.notify());
         let registry_sub = cx.observe(&image_registry_input, |_, _, cx| cx.notify());
         let appearance_sub = cx.observe_window_appearance(window, |this, window, cx| {
-            if this.settings.theme_mode == pods_core::settings::AppThemeMode::System {
+            if this.settings.theme_mode == containerium_core::settings::AppThemeMode::System {
                 crate::theme::sync_system_appearance(Some(window), cx);
             }
         });
@@ -125,7 +117,7 @@ impl PodsApp {
                 }
                 ConnectionManagerEvent::ClientChanged => {
                     this.selected_item = SelectedItem::None;
-                    this.details_tab = DetailsTab::Overview;
+                    this.details_tab = DetailTab::Overview;
                     this.container_stats = None;
                     this.container_top = None;
                     this.container_metrics.clear();
@@ -231,25 +223,25 @@ impl PodsApp {
             active_tab: PanelTab::Containers,
             sidebar_collapsed: window.bounds().size.width < px(880.0),
             selected_item: SelectedItem::None,
-            details_tab: DetailsTab::Overview,
+            details_tab: DetailTab::Overview,
             only_running: false,
             container_sort_by_image: settings.panels.containers.sort_attribute
-                == pods_core::settings::ContainersSortAttribute::Image,
+                == containerium_core::settings::ContainersSortAttribute::Image,
             container_sort_descending: settings.panels.containers.sort_direction
-                == pods_core::settings::SortDirection::Desc,
+                == containerium_core::settings::SortDirection::Desc,
             container_grid_view: settings.panels.containers.view
-                == pods_core::settings::ContainersViewMode::Grid,
+                == containerium_core::settings::ContainersViewMode::Grid,
             container_running_first: settings.panels.containers.show_running_first,
             pods_sort_descending: settings.panels.pods.sort_direction
-                == pods_core::settings::SortDirection::Desc,
+                == containerium_core::settings::SortDirection::Desc,
             images_sort_by_tag: settings.panels.images.sort_attribute
-                == pods_core::settings::ImagesSortAttribute::Tag,
+                == containerium_core::settings::ImagesSortAttribute::Tag,
             images_sort_descending: settings.panels.images.sort_direction
-                == pods_core::settings::SortDirection::Desc,
+                == containerium_core::settings::SortDirection::Desc,
             volumes_sort_by_age: settings.panels.volumes.sort_attribute
-                == pods_core::settings::VolumesSortAttribute::Age,
+                == containerium_core::settings::VolumesSortAttribute::Age,
             volumes_sort_descending: settings.panels.volumes.sort_direction
-                == pods_core::settings::SortDirection::Desc,
+                == containerium_core::settings::SortDirection::Desc,
             search_input,
             image_search_input,
             image_registry_input,
@@ -282,7 +274,7 @@ impl PodsApp {
 
     fn switch_details_tab(
         &mut self,
-        tab: DetailsTab,
+        tab: DetailTab,
         client: Entity<ClientEntity>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -290,8 +282,8 @@ impl PodsApp {
         self.details_tab = tab;
         let engine = client.read(cx).engine().clone();
         match tab {
-            DetailsTab::Overview => {}
-            DetailsTab::Logs => {
+            DetailTab::Overview => {}
+            DetailTab::Logs => {
                 if self.log_viewer.is_none()
                     && let SelectedItem::Container(ref cid) = self.selected_item
                 {
@@ -300,7 +292,7 @@ impl PodsApp {
                         Some(cx.new(|cx| LogViewerEntity::new(engine, cid, window, cx)));
                 }
             }
-            DetailsTab::Terminal => {
+            DetailTab::Terminal => {
                 if self.terminal_view.is_none()
                     && let SelectedItem::Container(ref cid) = self.selected_item
                 {
@@ -309,7 +301,7 @@ impl PodsApp {
                         Some(cx.new(|cx| TerminalEntity::new(engine, cid, window, cx)));
                 }
             }
-            DetailsTab::Inspect => {
+            DetailTab::Inspect => {
                 if self.inspect_viewer.is_none() {
                     let target = match &self.selected_item {
                         SelectedItem::Container(id) => Some(InspectTarget::Container(id.clone())),
@@ -324,7 +316,7 @@ impl PodsApp {
                     }
                 }
             }
-            DetailsTab::History => {
+            DetailTab::History => {
                 if let SelectedItem::Image(ref id) = self.selected_item {
                     let id = id.clone();
                     client.update(cx, |client, cx| client.load_image_history(id, cx));
@@ -377,10 +369,8 @@ impl PodsApp {
         let ongoing_actions = client_ref.ongoing_actions_count();
         let total_actions = client_ref.actions().len();
         let supports_pods = client_ref.capabilities().pods;
-        let count_badge_color = cx.theme().red;
-
-        let mgr = self.connection_manager.clone();
-        let connections: Vec<(String, String, String, bool)> = mgr
+        let manager = self.connection_manager.clone();
+        let connection_list: Vec<(String, String, String, bool)> = manager
             .read(cx)
             .connections()
             .iter()
@@ -389,280 +379,506 @@ impl PodsApp {
                     uuid.clone(),
                     info.name.clone(),
                     info.url.clone(),
-                    mgr.read(cx).active_uuid() == Some(uuid.as_str()),
+                    manager.read(cx).active_uuid() == Some(uuid.as_str()),
+                )
+            })
+            .collect();
+        let this_entity = cx.entity();
+
+        let mut items = vec![
+            crate::ui::components::sidebar::SidebarItem::new(
+                "containers",
+                gettext("Containers"),
+                IconName::HardDrive,
+                self.active_tab == PanelTab::Containers,
+                Some(containers_count),
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Containers;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "images",
+                gettext("Images"),
+                IconName::GalleryVerticalEnd,
+                self.active_tab == PanelTab::Images,
+                Some(images_count),
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Images;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "image-search",
+                gettext("Search Images"),
+                IconName::Search,
+                self.active_tab == PanelTab::ImageSearch,
+                None,
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::ImageSearch;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "volumes",
+                gettext("Volumes"),
+                IconName::FolderClosed,
+                self.active_tab == PanelTab::Volumes,
+                Some(volumes_count),
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Volumes;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "actions",
+                gettext("Actions"),
+                IconName::Bell,
+                self.active_tab == PanelTab::Actions,
+                Some(if ongoing_actions > 0 {
+                    ongoing_actions
+                } else {
+                    total_actions
+                }),
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Actions;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "engine-info",
+                gettext("Engine Info"),
+                IconName::Info,
+                self.active_tab == PanelTab::Info,
+                None,
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Info;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+            crate::ui::components::sidebar::SidebarItem::new(
+                "settings",
+                gettext("Settings"),
+                IconName::Settings2,
+                self.active_tab == PanelTab::Settings,
+                None,
+                {
+                    let view = this_entity.clone();
+                    move |_, cx| {
+                        view.update(cx, |app, cx| {
+                            app.active_tab = PanelTab::Settings;
+                            app.selected_item = SelectedItem::None;
+                            cx.notify();
+                        })
+                    }
+                },
+            ),
+        ];
+        if supports_pods {
+            items.insert(
+                1,
+                crate::ui::components::sidebar::SidebarItem::new(
+                    "pods",
+                    gettext("Pods"),
+                    IconName::Network,
+                    self.active_tab == PanelTab::Pods,
+                    Some(pods_count),
+                    {
+                        let view = this_entity.clone();
+                        move |_, cx| {
+                            view.update(cx, |app, cx| {
+                                app.active_tab = PanelTab::Pods;
+                                app.selected_item = SelectedItem::None;
+                                cx.notify();
+                            })
+                        }
+                    },
+                ),
+            );
+        }
+
+        let connection_items = connection_list
+            .into_iter()
+            .map(|(uuid, name, url, active)| {
+                let connect_manager = manager.clone();
+                let edit_manager = manager.clone();
+                let remove_manager = manager.clone();
+                let connect_uuid = uuid.clone();
+                let edit_uuid = uuid.clone();
+                let remove_uuid = uuid.clone();
+                let edit_name = name.clone();
+                crate::ui::components::sidebar::SidebarConnection::new(
+                    uuid,
+                    name.clone(),
+                    active,
+                    move |_, cx| {
+                        connect_manager.update(cx, |manager, cx| {
+                            manager.connect_by_uuid(&connect_uuid, cx);
+                        })
+                    },
+                    move |window, cx| {
+                        welcome::open_edit_connection_dialog(
+                            edit_manager.clone(),
+                            edit_uuid.clone(),
+                            edit_name.clone(),
+                            url.clone(),
+                            window,
+                            cx,
+                        )
+                    },
+                    move |_, cx| {
+                        remove_manager.update(cx, |manager, cx| {
+                            manager.remove_connection(&remove_uuid, cx);
+                        })
+                    },
                 )
             })
             .collect();
 
-        let this_entity = cx.entity();
+        let add_connection_manager = manager.clone();
+        let refresh_client = client.clone();
+        let footer_actions = vec![
+            crate::ui::components::sidebar::SidebarFooterAction::new(
+                "sidebar-add-connection",
+                gettext("Add Connection"),
+                IconName::Plus,
+                true,
+                move |window, cx| {
+                    welcome::open_new_connection_dialog(add_connection_manager.clone(), window, cx)
+                },
+            ),
+            crate::ui::components::sidebar::SidebarFooterAction::new(
+                "sidebar-refresh",
+                gettext("Refresh"),
+                IconName::RefreshCw,
+                false,
+                move |_, cx| refresh_client.update(cx, |client, cx| client.refresh(cx)),
+            ),
+        ];
 
-        let mut nav_menu = SidebarMenu::new().child(
-            SidebarMenuItem::new(gettext("Containers"))
-                .icon(IconName::HardDrive)
-                .active(self.active_tab == PanelTab::Containers)
-                .suffix(move |_, _| count_badge(containers_count, count_badge_color))
-                .on_click({
+        crate::ui::components::sidebar::sidebar(
+            self.sidebar_collapsed,
+            items,
+            connection_items,
+            footer_actions,
+        )
+    }
+
+    pub(super) fn render_active_panel(
+        &self,
+        this_entity: Entity<Self>,
+        client: Entity<ClientEntity>,
+        on_select: impl Fn(SelectedItem, &mut App) + Clone + 'static,
+        cx: &App,
+    ) -> AnyElement {
+        match self.active_tab {
+            PanelTab::Containers => pages::render_containers_panel(
+                this_entity.clone(),
+                client.clone(),
+                &self.container_metrics,
+                &self.container_network_rates,
+                &self.search_input,
+                self.only_running,
+                self.container_sort_by_image,
+                self.container_sort_descending,
+                self.container_grid_view,
+                self.container_running_first,
+                {
                     let view = this_entity.clone();
-                    move |_, _, cx| {
+                    move |cx| {
                         view.update(cx, |v, cx| {
-                            v.active_tab = PanelTab::Containers;
-                            v.selected_item = SelectedItem::None;
+                            v.only_running = !v.only_running;
                             cx.notify();
                         });
                     }
-                }),
-        );
-
-        if supports_pods {
-            nav_menu = nav_menu.child(
-                SidebarMenuItem::new(gettext("Pods"))
-                    .icon(IconName::Network)
-                    .active(self.active_tab == PanelTab::Pods)
-                    .suffix(move |_, _| count_badge(pods_count, count_badge_color))
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Pods;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-            );
-        }
-
-        nav_menu = nav_menu
-            .child(
-                SidebarMenuItem::new(gettext("Images"))
-                    .icon(IconName::GalleryVerticalEnd)
-                    .active(self.active_tab == PanelTab::Images)
-                    .suffix(move |_, _| count_badge(images_count, count_badge_color))
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Images;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-            )
-            .child(
-                SidebarMenuItem::new(gettext("Search Images"))
-                    .icon(IconName::Search)
-                    .active(self.active_tab == PanelTab::ImageSearch)
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::ImageSearch;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-            )
-            .child(
-                SidebarMenuItem::new(gettext("Volumes"))
-                    .icon(IconName::FolderClosed)
-                    .active(self.active_tab == PanelTab::Volumes)
-                    .suffix(move |_, _| count_badge(volumes_count, count_badge_color))
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Volumes;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
-            )
-            .child(
-                SidebarMenuItem::new(gettext("Actions"))
-                    .icon(IconName::Bell)
-                    .active(self.active_tab == PanelTab::Actions)
-                    .suffix(move |_, _| {
-                        count_badge(
-                            if ongoing_actions > 0 {
-                                ongoing_actions
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.container_sort_by_image = !v.container_sort_by_image;
+                            v.settings.panels.containers.sort_attribute =
+                                if v.container_sort_by_image {
+                                    containerium_core::settings::ContainersSortAttribute::Image
+                                } else {
+                                    containerium_core::settings::ContainersSortAttribute::Name
+                                };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        });
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.container_sort_descending = !v.container_sort_descending;
+                            v.settings.panels.containers.sort_direction =
+                                if v.container_sort_descending {
+                                    containerium_core::settings::SortDirection::Desc
+                                } else {
+                                    containerium_core::settings::SortDirection::Asc
+                                };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        });
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.container_grid_view = !v.container_grid_view;
+                            v.settings.panels.containers.view = if v.container_grid_view {
+                                containerium_core::settings::ContainersViewMode::Grid
                             } else {
-                                total_actions
-                            },
-                            count_badge_color,
-                        )
-                    })
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Actions;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
+                                containerium_core::settings::ContainersViewMode::List
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        });
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.container_running_first = !v.container_running_first;
+                            v.settings.panels.containers.show_running_first =
+                                v.container_running_first;
+                            v.persist_settings(cx);
+                            cx.notify();
+                        });
+                    }
+                },
+                on_select,
+                cx,
             )
-            .child(
-                SidebarMenuItem::new(gettext("Engine Info"))
-                    .icon(IconName::Info)
-                    .active(self.active_tab == PanelTab::Info)
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Info;
-                                v.selected_item = SelectedItem::None;
-                                cx.notify();
-                            });
-                        }
-                    }),
+            .into_any_element(),
+            PanelTab::Pods => pages::render_pods_panel(
+                this_entity.clone(),
+                client.clone(),
+                self.pods_sort_descending,
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.pods_sort_descending = !v.pods_sort_descending;
+                            v.settings.panels.pods.sort_direction = if v.pods_sort_descending {
+                                containerium_core::settings::SortDirection::Desc
+                            } else {
+                                containerium_core::settings::SortDirection::Asc
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        })
+                    }
+                },
+                on_select,
+                cx,
             )
-            .child(
-                SidebarMenuItem::new(gettext("Settings"))
-                    .icon(IconName::Settings2)
-                    .active(self.active_tab == PanelTab::Settings)
-                    .on_click({
-                        let view = this_entity.clone();
-                        move |_, _, cx| {
-                            view.update(cx, |v, cx| {
-                                v.active_tab = PanelTab::Settings;
-                                v.selected_item = SelectedItem::None;
+            .into_any_element(),
+            PanelTab::Images => pages::render_images_panel(
+                this_entity.clone(),
+                client.clone(),
+                self.images_sort_by_tag,
+                self.images_sort_descending,
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.images_sort_by_tag = !v.images_sort_by_tag;
+                            v.settings.panels.images.sort_attribute = if v.images_sort_by_tag {
+                                containerium_core::settings::ImagesSortAttribute::Tag
+                            } else {
+                                containerium_core::settings::ImagesSortAttribute::Name
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        })
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.images_sort_descending = !v.images_sort_descending;
+                            v.settings.panels.images.sort_direction = if v.images_sort_descending {
+                                containerium_core::settings::SortDirection::Desc
+                            } else {
+                                containerium_core::settings::SortDirection::Asc
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        })
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.active_tab = PanelTab::ImageSearch;
+                            cx.notify();
+                        });
+                    }
+                },
+                on_select,
+                cx,
+            )
+            .into_any_element(),
+            PanelTab::ImageSearch => pages::render_image_search_panel(
+                client.clone(),
+                &self.settings.image_search_registries,
+                &self.image_search_input,
+                cx,
+            )
+            .into_any_element(),
+            PanelTab::Volumes => pages::render_volumes_panel(
+                this_entity.clone(),
+                client.clone(),
+                self.volumes_sort_by_age,
+                self.volumes_sort_descending,
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.volumes_sort_by_age = !v.volumes_sort_by_age;
+                            v.settings.panels.volumes.sort_attribute = if v.volumes_sort_by_age {
+                                containerium_core::settings::VolumesSortAttribute::Age
+                            } else {
+                                containerium_core::settings::VolumesSortAttribute::Name
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        })
+                    }
+                },
+                {
+                    let view = this_entity.clone();
+                    move |cx| {
+                        view.update(cx, |v, cx| {
+                            v.volumes_sort_descending = !v.volumes_sort_descending;
+                            v.settings.panels.volumes.sort_direction = if v.volumes_sort_descending
+                            {
+                                containerium_core::settings::SortDirection::Desc
+                            } else {
+                                containerium_core::settings::SortDirection::Asc
+                            };
+                            v.persist_settings(cx);
+                            cx.notify();
+                        })
+                    }
+                },
+                on_select,
+                cx,
+            )
+            .into_any_element(),
+            PanelTab::Actions => {
+                pages::render_activity_log_panel(client.clone(), cx).into_any_element()
+            }
+            PanelTab::Info => pages::render_info_panel(client.clone(), cx).into_any_element(),
+            PanelTab::Settings => {
+                let view = this_entity.clone();
+                let manager_settings = self.connection_manager.read(cx).settings().clone();
+                let toggle_view = this_entity.clone();
+                pages::render_settings_panel(
+                    &manager_settings,
+                    &self.image_registry_input,
+                    move |cx| {
+                        view.update(cx, |app, cx| {
+                            let raw = app.image_registry_input.read(cx).value().to_owned();
+                            let mut registries = Vec::new();
+                            for registry in raw.split(|c| c == ',' || c == '\n') {
+                                let registry = registry
+                                    .trim()
+                                    .trim_end_matches('/')
+                                    .trim_start_matches("https://")
+                                    .trim_start_matches("http://")
+                                    .to_lowercase();
+                                if !registry.is_empty() && !registries.contains(&registry) {
+                                    registries.push(registry);
+                                }
+                            }
+                            app.settings.image_search_registries = registries;
+                            app.persist_settings(cx);
+                            cx.notify();
+                        });
+                    },
+                    move |key, value, cx| {
+                        toggle_view.update(cx, |app, cx| {
+                            match key {
+                                "prune_all_images" => app.settings.prune_all_images = value,
+                                "prune_external_images" => {
+                                    app.settings.prune_external_images = value
+                                }
+                                "show_log_timestamps" => app.settings.show_log_timestamps = value,
+                                "search_regex" => {
+                                    app.settings.search_regex = value;
+                                    app.settings.search_use_regex = value;
+                                }
+                                "search_case_sensitive" => {
+                                    app.settings.search_case_sensitive = value
+                                }
+                                "search_whole_word" => app.settings.search_whole_word = value,
+                                _ => return,
+                            }
+                            app.persist_settings(cx);
+                            cx.notify();
+                        });
+                    },
+                    {
+                        let theme_view = this_entity.clone();
+                        move |mode, window, cx| {
+                            theme_view.update(cx, |app, cx| {
+                                app.settings.theme_mode = mode;
+                                app.persist_settings(cx);
+                                crate::theme::apply(mode, Some(window), cx);
                                 cx.notify();
                             });
                         }
-                    }),
-            );
-
-        let mut conn_menu = SidebarMenu::new();
-        for (uuid, name, url, active) in connections {
-            let mgr_click = mgr.clone();
-            let mgr_remove = mgr.clone();
-            let mgr_edit = mgr.clone();
-            let remove_uuid = uuid.clone();
-            let edit_uuid = uuid.clone();
-            let edit_name = name.clone();
-            let edit_url = url.clone();
-            let menu_name = name.clone();
-            conn_menu = conn_menu.child(
-                SidebarMenuItem::new(menu_name)
-                    .icon(IconName::Network)
-                    .active(active)
-                    .suffix(move |_, _| {
-                        let manager = mgr_remove.clone();
-                        let uuid = remove_uuid.clone();
-                        let edit_manager = mgr_edit.clone();
-                        let edit_uuid = edit_uuid.clone();
-                        let edit_name = edit_name.clone();
-                        let edit_url = edit_url.clone();
-                        h_flex()
-                            .gap(px(3.0))
-                            .child(
-                                Button::new(format!("edit-connection-{}", edit_uuid))
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::Settings2)
-                                    .accessibility_label(gettext("Edit connection"))
-                                    .on_click(move |_, window, cx| {
-                                        cx.stop_propagation();
-                                        welcome::open_edit_connection_dialog(
-                                            edit_manager.clone(),
-                                            edit_uuid.clone(),
-                                            edit_name.clone(),
-                                            edit_url.clone(),
-                                            window,
-                                            cx,
-                                        );
-                                    }),
-                            )
-                            .child(
-                                Button::new(format!("remove-connection-{uuid}"))
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(gpui_kit_assets::IconName::Trash)
-                                    .accessibility_label(gettext("Remove connection"))
-                                    .on_click(move |_, _, cx| {
-                                        cx.stop_propagation();
-                                        manager.update(cx, |manager, cx| {
-                                            manager.remove_connection(&uuid, cx)
-                                        });
-                                    }),
-                            )
-                    })
-                    .on_click(move |_, _, cx| {
-                        mgr_click.update(cx, |m, cx| m.connect_by_uuid(&uuid, cx));
-                    }),
-            );
+                    },
+                    cx,
+                )
+                .into_any_element()
+            }
         }
-
-        let client_refresh = client.clone();
-        let add_connection_manager = mgr.clone();
-        let refresh_client = client_refresh.clone();
-        let footer = if self.sidebar_collapsed {
-            v_flex()
-                .w_full()
-                .items_center()
-                .gap(px(6.0))
-                .child(
-                    Button::new("sidebar-new-conn-collapsed")
-                        .outline()
-                        .xsmall()
-                        .w(px(28.0))
-                        .h(px(28.0))
-                        .icon(IconName::Plus)
-                        .tooltip(gettext("Add Connection"))
-                        .accessibility_label(gettext("Add Connection"))
-                        .on_click(move |_, window, cx| {
-                            welcome::open_new_connection_dialog(
-                                add_connection_manager.clone(),
-                                window,
-                                cx,
-                            );
-                        }),
-                )
-                .child(
-                    Button::new("sidebar-refresh-collapsed")
-                        .ghost()
-                        .xsmall()
-                        .w(px(28.0))
-                        .h(px(28.0))
-                        .icon(IconName::RefreshCw)
-                        .tooltip(gettext("Refresh"))
-                        .accessibility_label(gettext("Refresh"))
-                        .on_click(move |_, _, cx| {
-                            refresh_client.update(cx, |client, cx| client.refresh(cx));
-                        }),
-                )
-        } else {
-            h_flex()
-                .w_full()
-                .gap(px(6.0))
-                .child(
-                    Button::new("sidebar-new-conn")
-                        .outline()
-                        .xsmall()
-                        .flex_1()
-                        .icon(IconName::Plus)
-                        .label(gettext("Add Connection"))
-                        .on_click(move |_, window, cx| {
-                            welcome::open_new_connection_dialog(mgr.clone(), window, cx);
-                        }),
-                )
-                .child(
-                    Button::new("sidebar-refresh")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::RefreshCw)
-                        .label(gettext("Refresh"))
-                        .on_click(move |_, _, cx| {
-                            client_refresh.update(cx, |client, cx| client.refresh(cx));
-                        }),
-                )
-        };
-
-        crate::ui::components::sidebar::sidebar(self.sidebar_collapsed, nav_menu, conn_menu, footer)
+        .into_any_element()
     }
 
     fn render_body(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -682,48 +898,83 @@ impl PodsApp {
                     _ => None,
                 };
 
-                pages::render_details_view(
-                    client.clone(),
-                    &self.selected_item,
-                    self.details_tab,
-                    self.container_stats.as_ref(),
-                    network_rates,
-                    self.container_top.as_ref(),
-                    self.log_viewer.as_ref(),
-                    self.terminal_view.as_ref(),
-                    self.inspect_viewer.as_ref(),
-                    move |cx| {
-                        back_view.update(cx, |v, cx| {
-                            v.selected_item = SelectedItem::None;
-                            v.details_tab = DetailsTab::Overview;
-                            v.container_stats = None;
-                            v.container_top = None;
-                            v.log_viewer = None;
-                            v.terminal_view = None;
-                            v.inspect_viewer = None;
-                            cx.notify();
-                        });
-                    },
-                    move |tab, window, cx| {
-                        switch_view.update(cx, |v, cx| {
-                            v.switch_details_tab(tab, switch_client.clone(), window, cx);
-                        });
-                    },
-                    move |cid, cx| {
-                        monitor_view.update(cx, |v, cx| {
-                            v.fetch_monitoring(monitor_client.clone(), cid, cx);
-                        });
-                    },
-                    cx,
-                )
-                .into_any_element()
+                let on_back = move |cx: &mut App| {
+                    back_view.update(cx, |v, cx| {
+                        v.selected_item = SelectedItem::None;
+                        v.details_tab = DetailTab::Overview;
+                        v.container_stats = None;
+                        v.container_top = None;
+                        v.log_viewer = None;
+                        v.terminal_view = None;
+                        v.inspect_viewer = None;
+                        cx.notify();
+                    });
+                };
+                let on_switch = move |tab, window: &mut Window, cx: &mut App| {
+                    switch_view.update(cx, |v, cx| {
+                        v.switch_details_tab(tab, switch_client.clone(), window, cx);
+                    });
+                };
+                match &self.selected_item {
+                    SelectedItem::Container(id) => pages::containers::details::render_detail(
+                        client.clone(),
+                        id,
+                        self.details_tab,
+                        self.container_stats.as_ref(),
+                        network_rates,
+                        self.container_top.as_ref(),
+                        self.log_viewer.as_ref(),
+                        self.terminal_view.as_ref(),
+                        self.inspect_viewer.as_ref(),
+                        on_back,
+                        on_switch,
+                        move |cid, cx| {
+                            monitor_view.update(cx, |v, cx| {
+                                v.fetch_monitoring(monitor_client.clone(), cid, cx);
+                            });
+                        },
+                        cx,
+                    )
+                    .into_any_element(),
+                    SelectedItem::Pod(id) => pages::pods::details::render_detail(
+                        client.clone(),
+                        id,
+                        self.details_tab,
+                        self.inspect_viewer.as_ref(),
+                        on_back,
+                        on_switch,
+                        cx,
+                    )
+                    .into_any_element(),
+                    SelectedItem::Image(id) => pages::images::details::render_detail(
+                        client.clone(),
+                        id,
+                        self.details_tab,
+                        self.inspect_viewer.as_ref(),
+                        on_back,
+                        on_switch,
+                        cx,
+                    )
+                    .into_any_element(),
+                    SelectedItem::Volume(name) => pages::volumes::details::render_detail(
+                        client.clone(),
+                        name,
+                        self.details_tab,
+                        self.inspect_viewer.as_ref(),
+                        on_back,
+                        on_switch,
+                        cx,
+                    )
+                    .into_any_element(),
+                    SelectedItem::None => div().into_any_element(),
+                }
             } else {
                 let on_select = {
                     let view = this_entity.clone();
                     let client_for_sel = client.clone();
                     move |item: SelectedItem, cx: &mut App| {
                         view.update(cx, |v, cx| {
-                            v.details_tab = DetailsTab::Overview;
+                            v.details_tab = DetailTab::Overview;
                             v.container_stats = None;
                             v.container_top = None;
                             v.log_viewer = None;
@@ -782,12 +1033,7 @@ impl Render for PodsApp {
             return body;
         }
 
-        let view = cx.entity();
-        let sidebar_width = if self.sidebar_collapsed {
-            px(48.0)
-        } else {
-            px(255.0)
-        };
+        let sidebar_view = cx.entity();
         v_flex()
             .size_full()
             .bg(cx.theme().background)
@@ -797,28 +1043,17 @@ impl Render for PodsApp {
                     .w_full()
                     .h(px(40.0))
                     .flex_shrink_0()
-                    .child(
-                        h_flex()
-                            .w(sidebar_width)
-                            .h_full()
-                            .flex_shrink_0()
-                            .items_center()
-                            .px(px(12.0))
-                            .border_r_1()
-                            .border_color(cx.theme().border)
-                            .bg(cx.theme().tokens.sidebar)
-                            .child(
-                                SidebarToggleButton::new()
-                                    .collapsed(self.sidebar_collapsed)
-                                    .accessibility_label(gettext("Toggle Sidebar"))
-                                    .on_click(move |_, _, cx| {
-                                        view.update(cx, |app, cx| {
-                                            app.sidebar_collapsed = !app.sidebar_collapsed;
-                                            cx.notify();
-                                        });
-                                    }),
-                            ),
-                    )
+                    .child(crate::ui::components::sidebar::sidebar_header(
+                        self.sidebar_collapsed,
+                        cx.theme().border,
+                        *cx.theme().tokens.sidebar,
+                        move |_, cx| {
+                            sidebar_view.update(cx, |app, cx| {
+                                app.sidebar_collapsed = !app.sidebar_collapsed;
+                                cx.notify();
+                            });
+                        },
+                    ))
                     .child(
                         h_flex()
                             .flex_1()
