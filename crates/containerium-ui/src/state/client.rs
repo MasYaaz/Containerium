@@ -1,6 +1,5 @@
-use futures::StreamExt;
-use gpui::Context;
-use gpui::EventEmitter;
+use std::collections::HashMap;
+
 use containerium_core::domain::ActionState;
 use containerium_core::domain::ConnectionInfo;
 use containerium_core::domain::EngineType;
@@ -10,6 +9,9 @@ use containerium_engine::Capabilities;
 use containerium_engine::Engine;
 use containerium_engine::dto;
 use containerium_engine::opts;
+use futures::StreamExt;
+use gpui::Context;
+use gpui::EventEmitter;
 
 use super::containers::ContainersStore;
 use super::images::ImagesStore;
@@ -31,6 +33,15 @@ pub struct ActionItem {
     pub output: Vec<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResourceAction {
+    Start,
+    Stop,
+    Restart,
+    Pause,
+    Resume,
+}
+
 pub struct ClientEntity {
     connection: ConnectionInfo,
     engine: Engine,
@@ -44,6 +55,7 @@ pub struct ClientEntity {
     pods: PodsStore,
     volumes: VolumesStore,
     actions: Vec<ActionItem>,
+    pending_resources: HashMap<String, ResourceAction>,
     next_action_id: u64,
 }
 
@@ -67,6 +79,7 @@ impl ClientEntity {
             pods: PodsStore::default(),
             volumes: VolumesStore::default(),
             actions: Vec::new(),
+            pending_resources: HashMap::new(),
             next_action_id: 1,
         };
 
@@ -108,6 +121,16 @@ impl ClientEntity {
 
     pub fn volumes(&self) -> &[dto::Volume] {
         self.volumes.items()
+    }
+
+    pub fn container_pending_action(&self, id: &str) -> Option<ResourceAction> {
+        self.pending_resources
+            .get(&format!("container:{id}"))
+            .copied()
+    }
+
+    pub fn pod_pending_action(&self, id: &str) -> Option<ResourceAction> {
+        self.pending_resources.get(&format!("pod:{id}")).copied()
     }
 
     pub fn image_search_results(&self) -> &[dto::ImageSearchResponseItem] {
@@ -219,6 +242,14 @@ impl ClientEntity {
     }
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.refresh_with_completion(None, cx);
+    }
+
+    fn refresh_with_completion(
+        &mut self,
+        completed_resource: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         let engine = self.engine.clone();
         let supports_pods = self.capabilities.pods;
 
@@ -253,6 +284,9 @@ impl ClientEntity {
                         cx.emit(ClientEvent::Error(err.to_string()));
                     }
                 }
+                if let Some(key) = completed_resource {
+                    this.pending_resources.remove(&key);
+                }
                 cx.notify();
             });
         })
@@ -276,6 +310,42 @@ impl ClientEntity {
                 Err(err) => {
                     log::error!("Engine action failed: {err}");
                     cx.emit(ClientEvent::Error(err.to_string()));
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn run_resource_action<F, Fut>(
+        &mut self,
+        key: String,
+        action: ResourceAction,
+        success_msg: impl Into<String>,
+        cx: &mut Context<Self>,
+        op: F,
+    ) where
+        F: FnOnce(Engine) -> Fut + Send + 'static,
+        Fut: std::future::Future<Output = anyhow::Result<()>> + Send + 'static,
+    {
+        if self.pending_resources.contains_key(&key) {
+            return;
+        }
+        self.pending_resources.insert(key.clone(), action);
+        cx.notify();
+        let engine = self.engine.clone();
+        let success_msg = success_msg.into();
+        cx.spawn(async move |this, cx| {
+            let res = Promise::new(async move { op(engine).await }).exec().await;
+            let _ = this.update(cx, |this, cx| match res {
+                Ok(()) => {
+                    cx.emit(ClientEvent::ActionSuccess(success_msg));
+                    this.refresh_with_completion(Some(key), cx);
+                }
+                Err(err) => {
+                    this.pending_resources.remove(&key);
+                    log::error!("Engine resource action failed: {err}");
+                    cx.emit(ClientEvent::Error(err.to_string()));
+                    cx.notify();
                 }
             });
         })
@@ -636,33 +706,58 @@ impl ClientEntity {
     }
 
     pub fn start_container(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Container started", cx, move |engine| async move {
-            engine.containers().get(id).start().await
-        });
+        let key = format!("container:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Start,
+            "Container started",
+            cx,
+            move |engine| async move { engine.containers().get(id).start().await },
+        );
     }
 
     pub fn stop_container(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Container stopped", cx, move |engine| async move {
-            engine.containers().get(id).stop().await
-        });
+        let key = format!("container:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Stop,
+            "Container stopped",
+            cx,
+            move |engine| async move { engine.containers().get(id).stop().await },
+        );
     }
 
     pub fn restart_container(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Container restarted", cx, move |engine| async move {
-            engine.containers().get(id).restart(false).await
-        });
+        let key = format!("container:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Restart,
+            "Container restarted",
+            cx,
+            move |engine| async move { engine.containers().get(id).restart(false).await },
+        );
     }
 
     pub fn pause_container(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Container paused", cx, move |engine| async move {
-            engine.containers().get(id).pause().await
-        });
+        let key = format!("container:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Pause,
+            "Container paused",
+            cx,
+            move |engine| async move { engine.containers().get(id).pause().await },
+        );
     }
 
     pub fn unpause_container(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Container resumed", cx, move |engine| async move {
-            engine.containers().get(id).unpause().await
-        });
+        let key = format!("container:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Resume,
+            "Container resumed",
+            cx,
+            move |engine| async move { engine.containers().get(id).unpause().await },
+        );
     }
 
     pub fn delete_container(&mut self, id: String, force: bool, cx: &mut Context<Self>) {
@@ -672,33 +767,58 @@ impl ClientEntity {
     }
 
     pub fn start_pod(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Pod started", cx, move |engine| async move {
-            engine.pods().get(id).start().await
-        });
+        let key = format!("pod:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Start,
+            "Pod started",
+            cx,
+            move |engine| async move { engine.pods().get(id).start().await },
+        );
     }
 
     pub fn restart_pod(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Pod restarted", cx, move |engine| async move {
-            engine.pods().get(id).restart(false).await
-        });
+        let key = format!("pod:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Restart,
+            "Pod restarted",
+            cx,
+            move |engine| async move { engine.pods().get(id).restart(false).await },
+        );
     }
 
     pub fn stop_pod(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Pod stopped", cx, move |engine| async move {
-            engine.pods().get(id).stop(false).await
-        });
+        let key = format!("pod:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Stop,
+            "Pod stopped",
+            cx,
+            move |engine| async move { engine.pods().get(id).stop(false).await },
+        );
     }
 
     pub fn pause_pod(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Pod paused", cx, move |engine| async move {
-            engine.pods().get(id).pause().await
-        });
+        let key = format!("pod:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Pause,
+            "Pod paused",
+            cx,
+            move |engine| async move { engine.pods().get(id).pause().await },
+        );
     }
 
     pub fn unpause_pod(&mut self, id: String, cx: &mut Context<Self>) {
-        self.run_action("Pod resumed", cx, move |engine| async move {
-            engine.pods().get(id).unpause().await
-        });
+        let key = format!("pod:{id}");
+        self.run_resource_action(
+            key,
+            ResourceAction::Resume,
+            "Pod resumed",
+            cx,
+            move |engine| async move { engine.pods().get(id).unpause().await },
+        );
     }
 
     pub fn delete_pod(&mut self, id: String, force: bool, cx: &mut Context<Self>) {

@@ -1,11 +1,11 @@
+use containerium_core::i18n::gettext;
+use containerium_engine::opts;
 use gpui::{App, AppContext, Entity, ParentElement, Styled, Window, px};
 use gpui_component::WindowExt;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::h_flex;
 use gpui_component::input::InputState;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
-use containerium_engine::opts;
 
 use crate::state::ClientEntity;
 use crate::ui::components::form_field::labeled_input;

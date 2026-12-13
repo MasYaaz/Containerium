@@ -1,7 +1,9 @@
-use gpui_component::tag::Tag;
 use containerium_core::domain::ContainerStatus;
 use containerium_core::i18n::gettext;
+use gpui::SharedString;
+use gpui_component::tag::Tag;
 
+use crate::state::ResourceAction;
 use crate::ui::components::status_badge::{StatusBadgeTone, status_badge};
 
 pub(in crate::ui::pages) fn container_status_tag(status: ContainerStatus) -> Tag {
@@ -22,4 +24,18 @@ pub(in crate::ui::pages) fn container_status_tag(status: ContainerStatus) -> Tag
         _ => StatusBadgeTone::Neutral,
     };
     status_badge(label, tone)
+}
+
+pub(in crate::ui::pages) fn container_action_status_tag(
+    status: ContainerStatus,
+    pending: Option<ResourceAction>,
+) -> Tag {
+    if pending == Some(ResourceAction::Stop) {
+        status_badge(
+            SharedString::from(gettext("Stopping")),
+            StatusBadgeTone::Info,
+        )
+    } else {
+        container_status_tag(status)
+    }
 }

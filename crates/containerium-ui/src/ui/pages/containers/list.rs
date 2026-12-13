@@ -7,6 +7,7 @@ struct ContainerRowItem {
     image: String,
     status: ContainerStatus,
     pod: Option<String>,
+    pending: Option<ResourceAction>,
 }
 
 fn render_container_grid<V: Render>(
@@ -36,6 +37,7 @@ fn render_container_grid<V: Render>(
                         let image = item.image.clone();
                         let image_label = image.rsplit('/').next().unwrap_or(&image).to_owned();
                         let status = item.status;
+                        let pending = item.pending;
                         let pod = item.pod.clone();
                         let stats = metrics.get(&id).cloned();
                         let rates = network_rates.get(&id).copied();
@@ -88,7 +90,12 @@ fn render_container_grid<V: Render>(
                                         h_flex()
                                             .gap(px(4.0))
                                             .items_center()
-                                            .child(container_status_tag(status))
+                                            .child(status_transition(
+                                                container_action_status_tag(status, pending),
+                                                "container",
+                                                &id,
+                                                &format!("{status:?}"),
+                                            ))
                                             .child(
                                                 Button::new(("edit-grid-container", ix))
                                                     .ghost()
@@ -120,18 +127,34 @@ fn render_container_grid<V: Render>(
                                     .font_medium()
                                     .child(SharedString::from(format!("Image: {image_label}"))),
                             )
-                            .child({
-                                if status != ContainerStatus::Running && stats.is_none() {
-                                    v_flex()
-                                        .flex_1()
-                                        .justify_center()
-                                        .text_xs()
-                                        .text_color(muted_fg)
-                                        .child(gettext(
-                                            "Statistik resource tersedia saat container menyala",
-                                        ))
-                                        .into_any_element()
-                                } else {
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .justify_center()
+                                    .gap(px(6.0))
+                                    .when_some(pending, |resource, action| {
+                                        resource.child(pending_resource_state(action))
+                                    })
+                                    .child({
+                                        if pending == Some(ResourceAction::Stop) {
+                                            div().into_any_element()
+                                        } else if status != ContainerStatus::Running
+                                            && stats.is_none()
+                                            && pending.is_none()
+                                        {
+                                            v_flex()
+                                                .justify_center()
+                                                .text_xs()
+                                                .text_color(muted_fg)
+                                                .child(gettext(
+                                                    "Statistik resource tersedia saat container menyala",
+                                                ))
+                                                .into_any_element()
+                                        } else if status != ContainerStatus::Running
+                                            && stats.is_none()
+                                        {
+                                            div().into_any_element()
+                                        } else {
                                     let cpu = stats
                                         .as_ref()
                                         .and_then(|s| s.cpu)
@@ -207,8 +230,9 @@ fn render_container_grid<V: Render>(
                                                 .child(net_out),
                                         )
                                         .into_any_element()
-                                }
-                            })
+                                        }
+                                    })
+                            )
                             .child(
                                 h_flex()
                                     .justify_between()
@@ -229,7 +253,11 @@ fn render_container_grid<V: Render>(
                                                 let c = client.clone();
                                                 let action_id = id.clone();
                                                 row.child(
-                                                    Button::new(("grid-container-start", ix))
+                                                    pending_or_disabled_action_button(
+                                                        ("grid-container-start", ix),
+                                                        ResourceAction::Start,
+                                                        pending,
+                                                        Button::new(("grid-container-start", ix))
                                                         .primary()
                                                         .xsmall()
                                                         .icon(IconName::Play)
@@ -246,13 +274,18 @@ fn render_container_grid<V: Render>(
                                                                 )
                                                             })
                                                         }),
+                                                    )
                                                 )
                                             })
                                             .when(status.can_restart(), |row| {
                                                 let c = client.clone();
                                                 let action_id = id.clone();
                                                 row.child(
-                                                    Button::new(("grid-container-restart", ix))
+                                                    pending_or_disabled_action_button(
+                                                        ("grid-container-restart", ix),
+                                                        ResourceAction::Restart,
+                                                        pending,
+                                                        Button::new(("grid-container-restart", ix))
                                                         .ghost()
                                                         .xsmall()
                                                         .icon(IconName::RefreshCw)
@@ -269,13 +302,18 @@ fn render_container_grid<V: Render>(
                                                                 )
                                                             })
                                                         }),
+                                                    )
                                                 )
                                             })
                                             .when(status.can_stop(), |row| {
                                                 let c = client.clone();
                                                 let action_id = id.clone();
                                                 row.child(
-                                                    Button::new(("grid-container-stop", ix))
+                                                    pending_or_disabled_action_button(
+                                                        ("grid-container-stop", ix),
+                                                        ResourceAction::Stop,
+                                                        pending,
+                                                        Button::new(("grid-container-stop", ix))
                                                         .ghost()
                                                         .xsmall()
                                                         .icon(IconName::Square)
@@ -292,13 +330,18 @@ fn render_container_grid<V: Render>(
                                                                 )
                                                             })
                                                         }),
+                                                    )
                                                 )
                                             })
                                             .when(status.can_pause(), |row| {
                                                 let c = client.clone();
                                                 let action_id = id.clone();
                                                 row.child(
-                                                    Button::new(("grid-container-pause", ix))
+                                                    pending_or_disabled_action_button(
+                                                        ("grid-container-pause", ix),
+                                                        ResourceAction::Pause,
+                                                        pending,
+                                                        Button::new(("grid-container-pause", ix))
                                                         .ghost()
                                                         .xsmall()
                                                         .icon(IconName::Pause)
@@ -315,13 +358,18 @@ fn render_container_grid<V: Render>(
                                                                 )
                                                             })
                                                         }),
+                                                    )
                                                 )
                                             })
                                             .when(status.can_resume(), |row| {
                                                 let c = client.clone();
                                                 let action_id = id.clone();
                                                 row.child(
-                                                    Button::new(("grid-container-resume", ix))
+                                                    pending_or_disabled_action_button(
+                                                        ("grid-container-resume", ix),
+                                                        ResourceAction::Resume,
+                                                        pending,
+                                                        Button::new(("grid-container-resume", ix))
                                                         .ghost()
                                                         .xsmall()
                                                         .icon(IconName::Play)
@@ -338,6 +386,7 @@ fn render_container_grid<V: Render>(
                                                                 )
                                                             })
                                                         }),
+                                                    )
                                                 )
                                             })
                                             .when(status.can_force_delete(), |row| {
@@ -348,6 +397,7 @@ fn render_container_grid<V: Render>(
                                                     Button::new(("grid-container-delete", ix))
                                                         .ghost()
                                                         .xsmall()
+                                                        .disabled(pending.is_some())
                                                         .icon(gpui_kit_assets::IconName::Trash)
                                                         .tooltip(gettext("Delete container"))
                                                         .accessibility_label(gettext(
@@ -378,7 +428,8 @@ fn render_container_grid<V: Render>(
                                                             );
                                                         }),
                                                 )
-                                            }),
+                                            })
+                                            ,
                                     ),
                             )
                     };
@@ -455,6 +506,7 @@ pub fn render_containers_panel<V: Render>(
                 .unwrap_or_else(|| short_id(&c.image_id).to_owned()),
             status: ContainerStatus::from(c.status),
             pod: c.pod_id.as_ref().and_then(|id| pod_names.get(id).cloned()),
+            pending: client_ref.container_pending_action(&c.id),
         })
         .collect();
 
@@ -661,6 +713,7 @@ pub fn render_containers_panel<V: Render>(
                             .map(|ix| {
                                 let c = &items[ix];
                                 let status = c.status;
+                                let pending = c.pending;
                                 let cid = c.id.clone();
                                 let name = c.name.clone();
                                 let image = c.image.clone();
@@ -682,7 +735,12 @@ pub fn render_containers_panel<V: Render>(
                                                     .text_sm()
                                                     .child(SharedString::from(name.clone())),
                                             )
-                                            .child(container_status_tag(status)),
+                                            .child(status_transition(
+                                                container_action_status_tag(status, pending),
+                                                "container",
+                                                &cid,
+                                                &format!("{status:?}"),
+                                            )),
                                         format!("{} • {}", image, short_id(&cid)),
                                         muted_fg,
                                     ))
@@ -692,39 +750,49 @@ pub fn render_containers_panel<V: Render>(
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    compact_icon_action_button(
+                                                    pending_or_disabled_action_button(
                                                         ("start-c", ix),
-                                                        IconName::Play,
-                                                        gettext("Start container"),
-                                                        IconActionTone::Primary,
+                                                        ResourceAction::Start,
+                                                        pending,
+                                                        compact_icon_action_button(
+                                                            ("start-c", ix),
+                                                            IconName::Play,
+                                                            gettext("Start container"),
+                                                            IconActionTone::Primary,
+                                                        )
+                                                        .on_click(move |_, _, cx| {
+                                                            cx.stop_propagation();
+                                                            client.update(cx, |c, cx| {
+                                                                c.start_container(id.clone(), cx);
+                                                            });
+                                                        }),
                                                     )
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.start_container(id.clone(), cx);
-                                                        });
-                                                    }),
                                                 )
                                             })
                                             .when(status.can_stop(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
-                                                    compact_icon_action_button(
+                                                    pending_or_disabled_action_button(
                                                         ("stop-c", ix),
-                                                        IconName::Square,
-                                                        gettext("Stop container"),
-                                                        IconActionTone::Quiet,
+                                                        ResourceAction::Stop,
+                                                        pending,
+                                                        compact_icon_action_button(
+                                                            ("stop-c", ix),
+                                                            IconName::Square,
+                                                            gettext("Stop container"),
+                                                            IconActionTone::Quiet,
+                                                        )
+                                                        .on_click(move |_, _, cx| {
+                                                            cx.stop_propagation();
+                                                            client.update(cx, |c, cx| {
+                                                                c.stop_container(id.clone(), cx);
+                                                            });
+                                                        }),
                                                     )
-                                                    .on_click(move |_, _, cx| {
-                                                        cx.stop_propagation();
-                                                        client.update(cx, |c, cx| {
-                                                            c.stop_container(id.clone(), cx);
-                                                        });
-                                                    }),
                                                 )
                                             })
-                                            .when(status.can_restart(), |row| {
+                                            .when(pending.is_none() && status.can_restart(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
@@ -742,7 +810,7 @@ pub fn render_containers_panel<V: Render>(
                                                     }),
                                                 )
                                             })
-                                            .when(status.can_pause(), |row| {
+                                            .when(pending.is_none() && status.can_pause(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
@@ -760,7 +828,7 @@ pub fn render_containers_panel<V: Render>(
                                                     }),
                                                 )
                                             })
-                                            .when(status.can_resume(), |row| {
+                                            .when(pending.is_none() && status.can_resume(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(
@@ -778,7 +846,7 @@ pub fn render_containers_panel<V: Render>(
                                                     }),
                                                 )
                                             })
-                                            .when(status.can_force_delete(), |row| {
+                                            .when(pending.is_none() && status.can_force_delete(), |row| {
                                                 let client = client_for_list.clone();
                                                 let id = cid.clone();
                                                 row.child(

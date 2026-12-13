@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use gpui::Animation;
+use gpui::AnimationExt;
 use gpui::Div;
 use gpui::Hsla;
 use gpui::IntoElement;
@@ -42,4 +46,18 @@ pub fn resource_row(border: Hsla, background: Hsla) -> Div {
         .items_center()
         .justify_between()
         .gap(px(12.0))
+}
+
+pub fn status_transition(
+    element: impl IntoElement + Styled + 'static,
+    resource: &str,
+    id: &str,
+    status: &str,
+) -> impl IntoElement {
+    element.with_animation(
+        format!("resource-status-{resource}-{id}-{status}"),
+        Animation::new(Duration::from_millis(220))
+            .with_easing(|progress| 1.0 - (1.0 - progress).powi(3)),
+        |element, progress| element.opacity(0.72 + progress * 0.28),
+    )
 }

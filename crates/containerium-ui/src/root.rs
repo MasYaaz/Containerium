@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use containerium_core::i18n::gettext;
+use containerium_core::settings::AppSettings;
+use containerium_engine::dto;
 use gpui::AnyElement;
 use gpui::App;
 use gpui::Context;
@@ -26,9 +29,6 @@ use gpui_component::input::InputState;
 use gpui_component::notification::Notification;
 use gpui_component::spinner::Spinner;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
-use containerium_core::settings::AppSettings;
-use containerium_engine::dto;
 
 use crate::state::ClientEntity;
 use crate::state::ClientEvent;
@@ -299,6 +299,11 @@ impl PodsApp {
                     let cid = cid.clone();
                     self.terminal_view =
                         Some(cx.new(|cx| TerminalEntity::new(engine, cid, window, cx)));
+                }
+            }
+            DetailTab::Processes => {
+                if let SelectedItem::Container(ref cid) = self.selected_item {
+                    self.fetch_monitoring(client.clone(), cid.clone(), cx);
                 }
             }
             DetailTab::Inspect => {

@@ -1,15 +1,16 @@
+use containerium_core::i18n::gettext;
 use gpui::prelude::FluentBuilder;
 use gpui::{AnyElement, App, IntoElement, ParentElement, SharedString, Styled, Window, div, px};
 use gpui_component::{IconName, StyledExt, h_flex};
-use containerium_core::i18n::gettext;
 
-use super::{back_button, detail_page_layout, toolbar_button};
+use super::{back_button, detail_page_layout, icon_toolbar_button};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DetailTab {
     Overview,
     Logs,
     Terminal,
+    Processes,
     History,
     Inspect,
 }
@@ -25,7 +26,7 @@ pub fn detail_tabs(
         .children(tabs.iter().map(|(tab, icon, label)| {
             let switch = on_switch.clone();
             let tab = *tab;
-            toolbar_button(
+            icon_toolbar_button(
                 format!("detail-tab-{tab:?}"),
                 icon.clone(),
                 label.clone(),
@@ -92,25 +93,16 @@ pub fn detail_header(
                     )
                 }),
         )
-        .when_some(actions, |header, actions| {
-            header.child(
-                h_flex()
-                    .w_full()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(
-                        div()
-                            .p(px(4.0))
-                            .rounded(px(10.0))
-                            .border_1()
-                            .border_color(border_color)
-                            .bg(surface)
-                            .child(actions),
-                    ),
-            )
-        })
-        .child(tabs)
+        .child(
+            h_flex()
+                .w_full()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .when_some(actions, |row, actions| row.child(actions))
+                .child(tabs),
+        )
         .into_any_element()
 }
 

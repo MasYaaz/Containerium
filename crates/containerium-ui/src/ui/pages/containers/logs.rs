@@ -1,3 +1,7 @@
+use containerium_core::i18n::gettext;
+use containerium_core::rt::Pipe;
+use containerium_engine::Engine;
+use containerium_engine::opts::LogsOpts;
 use futures::StreamExt;
 use gpui::AppContext;
 use gpui::Context;
@@ -20,12 +24,8 @@ use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
+use gpui_component::scroll::ScrollableElement;
 use gpui_component::v_flex;
-use gpui_component::v_virtual_list;
-use containerium_core::i18n::gettext;
-use containerium_core::rt::Pipe;
-use containerium_engine::Engine;
-use containerium_engine::opts::LogsOpts;
 
 pub struct LogViewerEntity {
     engine: Engine,
@@ -149,8 +149,6 @@ impl Render for LogViewerEntity {
         let muted_fg = theme.muted_foreground;
         let bg = theme.secondary;
 
-        let this_entity = cx.entity();
-
         v_flex()
             .flex_1()
             .size_full()
@@ -230,8 +228,9 @@ impl Render for LogViewerEntity {
             })
             .child(
                 div()
-                    .flex_1()
-                    .size_full()
+                    .h(px(520.0))
+                    .min_h(px(320.0))
+                    .overflow_y_scrollbar()
                     .p(px(8.0))
                     .rounded(px(8.0))
                     .border_1()
@@ -248,27 +247,16 @@ impl Render for LogViewerEntity {
                             .child(SharedString::from(gettext("No log lines yet")))
                             .into_any_element()
                     } else {
-                        let item_sizes = vec![gpui::size(px(0.0), px(row_h)); count];
-                        v_virtual_list(
-                            this_entity,
-                            "logs-vlist",
-                            item_sizes.into(),
-                            move |_this, visible_range, _window, _cx| {
-                                visible_range
-                                    .map(|ix| {
-                                        let line = filtered[ix].clone();
-                                        div()
-                                            .h(px(row_h))
-                                            .font_family("monospace")
-                                            .text_size(px(font_px))
-                                            .whitespace_nowrap()
-                                            .child(SharedString::from(line))
-                                    })
-                                    .collect()
-                            },
-                        )
-                        .size_full()
-                        .into_any_element()
+                        v_flex()
+                            .children(filtered.iter().map(|line| {
+                                div()
+                                    .h(px(row_h))
+                                    .font_family("monospace")
+                                    .text_size(px(font_px))
+                                    .whitespace_nowrap()
+                                    .child(SharedString::from(line.clone()))
+                            }))
+                            .into_any_element()
                     }),
             )
     }

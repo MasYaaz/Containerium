@@ -1,3 +1,6 @@
+use containerium_core::i18n::gettext;
+use containerium_core::rt::Promise;
+use containerium_engine::Engine;
 use gpui::AppContext;
 use gpui::Context;
 use gpui::Entity;
@@ -16,9 +19,6 @@ use gpui_component::input::Editor;
 use gpui_component::input::EditorState;
 use gpui_component::spinner::Spinner;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
-use containerium_core::rt::Promise;
-use containerium_engine::Engine;
 
 #[derive(Debug, Clone)]
 pub enum InspectTarget {
@@ -121,6 +121,11 @@ impl Render for InspectViewerEntity {
                 div()
                     .flex_1()
                     .size_full()
+                    // The detail page's scroll viewport does not give this editor a
+                    // bounded height, so `h_full()` collapses to the editor's
+                    // one-line default. Give the JSON viewer a useful viewport.
+                    .min_h(px(520.0))
+                    .h(px(520.0))
                     .child(Editor::new(&self.editor).readonly(true).h_full()),
             )
     }

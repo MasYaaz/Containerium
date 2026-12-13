@@ -1,5 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use containerium_core::domain::ContainerStatus;
+use containerium_core::i18n::gettext;
+use containerium_engine::dto;
 use gpui::AnyElement;
 use gpui::App;
 use gpui::Entity;
@@ -11,6 +14,7 @@ use gpui::div;
 use gpui::prelude::*;
 use gpui::px;
 use gpui_component::ActiveTheme;
+use gpui_component::Icon;
 use gpui_component::IconName;
 use gpui_component::Sizable;
 use gpui_component::StyledExt;
@@ -18,9 +22,6 @@ use gpui_component::button::Button;
 use gpui_component::h_flex;
 use gpui_component::progress::Progress;
 use gpui_component::v_flex;
-use containerium_core::domain::ContainerStatus;
-use containerium_core::i18n::gettext;
-use containerium_engine::dto;
 
 use super::super::super::components::property_table;
 
@@ -33,17 +34,21 @@ use crate::ui::pages::inspect::InspectViewerEntity;
 
 use super::super::container_summary;
 use super::super::{format_bytes, short_id};
-use super::container_status_tag;
+use super::container_action_status_tag;
 
 pub(in crate::ui::pages) fn overview(
+    client: Entity<ClientEntity>,
     client_ref: &ClientEntity,
     id: &str,
     stats: Option<&dto::ContainerStats>,
     network_rates: Option<(u64, u64)>,
     top: Option<&dto::Top>,
     border_color: gpui::Hsla,
+    surface: gpui::Hsla,
     muted_fg: gpui::Hsla,
-    on_refresh_monitoring: impl Fn(String, &mut App) + 'static,
+    kube_generation: bool,
+    on_switch_tab: impl Fn(DetailTab, &mut gpui::Window, &mut App) + Clone + 'static,
+    on_refresh_monitoring: impl Fn(String, &mut App) + Clone + 'static,
 ) -> AnyElement {
     let mut overview = v_flex().flex_1().gap(px(16.0));
     if let Some(container) = client_ref
@@ -111,7 +116,8 @@ pub(in crate::ui::pages) fn overview(
             .item(gettext("Created"), created, 1)
             .item(
                 gettext("Status"),
-                container_status_tag(status).into_any_element(),
+                container_action_status_tag(status, client_ref.container_pending_action(id))
+                    .into_any_element(),
                 1,
             )
             .item(
@@ -204,6 +210,108 @@ pub(in crate::ui::pages) fn overview(
                     })),
             );
         }
+
+        let mut tools: Vec<AnyElement> = vec![
+            utility_card(
+                "container-tool-inspect",
+                IconName::Inspector,
+                gettext("Inspect"),
+                gettext("Browse the container configuration and runtime metadata."),
+                border_color,
+                surface,
+                muted_fg,
+                {
+                    let switch = on_switch_tab.clone();
+                    move |window, cx| switch(DetailTab::Inspect, window, cx)
+                },
+            )
+            .into_any_element(),
+            utility_card(
+                "container-tool-terminal",
+                IconName::SquareTerminal,
+                gettext("Terminal"),
+                gettext("Open an interactive shell inside this running container."),
+                border_color,
+                surface,
+                muted_fg,
+                {
+                    let switch = on_switch_tab.clone();
+                    move |window, cx| switch(DetailTab::Terminal, window, cx)
+                },
+            )
+            .into_any_element(),
+            utility_card(
+                "container-tool-logs",
+                IconName::FileText,
+                gettext("Logs"),
+                gettext("Read, filter, and follow output from this container."),
+                border_color,
+                surface,
+                muted_fg,
+                {
+                    let switch = on_switch_tab.clone();
+                    move |window, cx| switch(DetailTab::Logs, window, cx)
+                },
+            )
+            .into_any_element(),
+        ];
+        if status == ContainerStatus::Running {
+            tools.push(
+                utility_card(
+                    "container-tool-processes",
+                    IconName::Cpu,
+                    gettext("Processes"),
+                    gettext("Inspect running processes, CPU usage, and command lines."),
+                    border_color,
+                    surface,
+                    muted_fg,
+                    {
+                        let switch = on_switch_tab.clone();
+                        move |window, cx| switch(DetailTab::Processes, window, cx)
+                    },
+                )
+                .into_any_element(),
+            );
+        }
+        if kube_generation {
+            tools.push(
+                utility_card(
+                    "container-tool-kube-yaml",
+                    IconName::FileText,
+                    gettext("Kubernetes YAML"),
+                    gettext("Generate a Kubernetes manifest from this container."),
+                    border_color,
+                    surface,
+                    muted_fg,
+                    {
+                        let client = client.clone();
+                        let id = id.to_owned();
+                        move |_, cx| {
+                            client.update(cx, |client, cx| {
+                                client.generate_kube_yaml(id.clone(), false, cx)
+                            })
+                        }
+                    },
+                )
+                .into_any_element(),
+            );
+        }
+        overview = overview.child(
+            v_flex()
+                .gap(px(8.0))
+                .child(
+                    v_flex()
+                        .gap(px(3.0))
+                        .child(div().font_semibold().text_sm().child(gettext("Utilities")))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted_fg)
+                                .child(gettext("Shortcuts for common container tasks.")),
+                        ),
+                )
+                .child(h_flex().flex_wrap().gap(px(8.0)).children(tools)),
+        );
 
         if status == ContainerStatus::Running {
             let cid = c.id.clone();
@@ -357,7 +465,7 @@ pub(crate) fn render_detail(
     inspect_viewer: Option<&Entity<InspectViewerEntity>>,
     on_back: impl Fn(&mut App) + 'static,
     on_switch_tab: impl Fn(DetailTab, &mut gpui::Window, &mut App) + Clone + 'static,
-    on_refresh_monitoring: impl Fn(String, &mut App) + 'static,
+    on_refresh_monitoring: impl Fn(String, &mut App) + Clone + 'static,
     cx: &App,
 ) -> impl IntoElement {
     let client_ref = client.read(cx);
@@ -399,6 +507,11 @@ pub(crate) fn render_detail(
                 IconName::SquareTerminal,
                 gettext("Terminal").into(),
             ));
+            tabs.push((
+                DetailTab::Processes,
+                IconName::Cpu,
+                gettext("Processes").into(),
+            ));
         }
         tabs.push((
             DetailTab::Inspect,
@@ -407,16 +520,21 @@ pub(crate) fn render_detail(
         ));
         tabs
     };
-    let tabs = detail_tabs(active_tab, &tabs_spec, on_switch_tab);
+    let tabs = detail_tabs(active_tab, &tabs_spec, on_switch_tab.clone());
     let c = client.clone();
-    let controls = super::actions::controls(c, id.to_owned(), title.clone(), status);
+    let controls = super::actions::controls(
+        c,
+        id.to_owned(),
+        title.clone(),
+        status,
+        client_ref.container_pending_action(id),
+    );
     let actions = super::actions::secondary_actions(
         client.clone(),
         id.to_owned(),
         title.clone(),
         has_healthcheck,
         capabilities.manual_health_check,
-        capabilities.kube_generation,
     );
     let header = detail_header(
         title,
@@ -429,14 +547,18 @@ pub(crate) fn render_detail(
     );
     let body = match active_tab {
         DetailTab::Overview => overview(
+            client.clone(),
             &client_ref,
             id,
             stats,
             network_rates,
             top,
             theme.border,
+            theme.secondary,
             theme.muted_foreground,
-            on_refresh_monitoring,
+            capabilities.kube_generation,
+            on_switch_tab.clone(),
+            on_refresh_monitoring.clone(),
         ),
         DetailTab::Logs => log_viewer
             .map(|viewer| viewer.clone().into_any_element())
@@ -444,12 +566,221 @@ pub(crate) fn render_detail(
         DetailTab::Terminal => terminal_view
             .map(|viewer| viewer.clone().into_any_element())
             .unwrap_or_else(|| div().into_any_element()),
+        DetailTab::Processes => process_monitor(
+            top,
+            theme.border,
+            theme.secondary,
+            theme.muted_foreground,
+            id.to_owned(),
+            on_refresh_monitoring,
+        ),
         DetailTab::Inspect => inspect_viewer
             .map(|viewer| viewer.clone().into_any_element())
             .unwrap_or_else(|| div().into_any_element()),
         DetailTab::History => div().into_any_element(),
     };
     detail_page(header, body)
+}
+
+fn process_monitor(
+    top: Option<&dto::Top>,
+    border_color: gpui::Hsla,
+    surface: gpui::Hsla,
+    muted_fg: gpui::Hsla,
+    id: String,
+    on_refresh: impl Fn(String, &mut App) + 'static,
+) -> AnyElement {
+    let header = h_flex()
+        .justify_between()
+        .items_center()
+        .child(
+            v_flex()
+                .gap(px(3.0))
+                .child(
+                    div()
+                        .text_lg()
+                        .font_semibold()
+                        .child(gettext("Container Processes")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(muted_fg)
+                        .child(gettext("Live process list for this container.")),
+                ),
+        )
+        .child(
+            Button::new("refresh-container-processes")
+                .outline()
+                .xsmall()
+                .label(gettext("Refresh"))
+                .on_click(move |_, _, cx| on_refresh(id.clone(), cx)),
+        );
+
+    let mut panel = v_flex().flex_1().gap(px(12.0)).child(header);
+
+    if let Some(top) = top {
+        let table_header = process_row(
+            gettext("User"),
+            gettext("PID"),
+            gettext("PPID"),
+            gettext("%CPU"),
+            gettext("Elapsed"),
+            gettext("TTY"),
+            gettext("Time"),
+            gettext("Command"),
+            border_color,
+            muted_fg,
+            true,
+        );
+        let rows = top
+            .processes()
+            .iter()
+            .map(|process| {
+                process_row(
+                    process.user.clone(),
+                    process.pid.to_string(),
+                    process.ppid.to_string(),
+                    format!("{:.2}", process.cpu),
+                    format_duration_ms(process.elapsed),
+                    process.tty.clone(),
+                    format_duration_ms(process.time),
+                    process.command.clone(),
+                    border_color,
+                    muted_fg,
+                    false,
+                )
+            })
+            .collect::<Vec<_>>();
+
+        if rows.is_empty() {
+            panel = panel.child(
+                div()
+                    .p(px(16.0))
+                    .text_sm()
+                    .text_color(muted_fg)
+                    .child(gettext("No process information is available.")),
+            );
+        } else {
+            panel = panel.child(
+                v_flex()
+                    .w_full()
+                    .rounded(px(10.0))
+                    .border_1()
+                    .border_color(border_color)
+                    .bg(surface)
+                    .child(table_header)
+                    .children(rows),
+            );
+        }
+    } else {
+        panel = panel.child(
+            div()
+                .p(px(16.0))
+                .rounded(px(10.0))
+                .border_1()
+                .border_color(border_color)
+                .text_sm()
+                .text_color(muted_fg)
+                .child(gettext(
+                    "Process information is loading. Refresh to try again.",
+                )),
+        );
+    }
+
+    panel.into_any_element()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn process_row(
+    user: impl Into<SharedString>,
+    pid: impl Into<SharedString>,
+    ppid: impl Into<SharedString>,
+    cpu: impl Into<SharedString>,
+    elapsed: impl Into<SharedString>,
+    tty: impl Into<SharedString>,
+    time: impl Into<SharedString>,
+    command: impl Into<SharedString>,
+    border_color: gpui::Hsla,
+    muted_fg: gpui::Hsla,
+    heading: bool,
+) -> impl IntoElement {
+    h_flex()
+        .w_full()
+        .items_center()
+        .gap(px(6.0))
+        .px(px(8.0))
+        .py(px(8.0))
+        .text_xs()
+        .when(heading, |row| row.font_semibold().text_color(muted_fg))
+        .when(!heading, |row| row.border_t_1().border_color(border_color))
+        .child(div().w(px(72.0)).text_ellipsis().child(user.into()))
+        .child(div().w(px(38.0)).child(pid.into()))
+        .child(div().w(px(42.0)).child(ppid.into()))
+        .child(div().w(px(48.0)).child(cpu.into()))
+        .child(div().w(px(64.0)).child(elapsed.into()))
+        .child(div().w(px(38.0)).child(tty.into()))
+        .child(div().w(px(56.0)).child(time.into()))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
+                .child(command.into()),
+        )
+}
+
+fn format_duration_ms(milliseconds: i64) -> String {
+    let seconds = milliseconds.max(0) / 1_000;
+    format!(
+        "{:02}:{:02}:{:02}",
+        seconds / 3_600,
+        (seconds / 60) % 60,
+        seconds % 60
+    )
+}
+
+fn utility_card(
+    id: &'static str,
+    icon: IconName,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    border_color: gpui::Hsla,
+    surface: gpui::Hsla,
+    muted_fg: gpui::Hsla,
+    on_click: impl Fn(&mut gpui::Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .flex_1()
+        .min_w(px(220.0))
+        .max_w(px(400.0))
+        .p(px(12.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(border_color)
+        .bg(surface)
+        .on_click(move |_, window, cx| on_click(window, cx))
+        .child(
+            h_flex()
+                .items_start()
+                .gap(px(10.0))
+                .child(Icon::new(icon).size_4().text_color(muted_fg))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(4.0))
+                        .child(div().text_sm().font_semibold().child(title.into()))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted_fg)
+                                .child(description.into()),
+                        ),
+                ),
+        )
 }
 
 fn format_age(seconds: u64) -> String {

@@ -2,6 +2,9 @@
 use std::collections::HashMap;
 
 use ashpd::desktop::file_chooser::OpenFileRequest;
+use containerium_core::i18n::gettext;
+use containerium_engine::dto;
+use containerium_engine::opts;
 use gpui::App;
 use gpui::AppContext;
 use gpui::Entity;
@@ -20,9 +23,6 @@ use gpui_component::h_flex;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
-use containerium_engine::dto;
-use containerium_engine::opts;
 
 use crate::state::ClientEntity;
 

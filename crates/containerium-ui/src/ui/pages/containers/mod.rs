@@ -6,6 +6,6 @@ pub(crate) mod dialogs;
 mod list;
 pub(crate) mod logs;
 mod status;
-pub(super) use status::container_status_tag;
+pub(super) use status::container_action_status_tag;
 
 pub use list::render_containers_panel;

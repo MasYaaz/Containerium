@@ -1,15 +1,15 @@
 use std::path::PathBuf;
 
-use gpui::AppContext;
-use gpui::Context;
-use gpui::Entity;
-use gpui::EventEmitter;
-use indexmap::IndexMap;
 use containerium_core::domain::ConnectionInfo;
 use containerium_core::i18n::gettext_f;
 use containerium_core::rt::Promise;
 use containerium_core::settings::AppSettings;
 use containerium_engine::Engine;
+use gpui::AppContext;
+use gpui::Context;
+use gpui::Entity;
+use gpui::EventEmitter;
+use indexmap::IndexMap;
 
 use super::ClientEntity;
 

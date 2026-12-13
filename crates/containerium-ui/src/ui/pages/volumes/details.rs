@@ -1,3 +1,4 @@
+use containerium_core::i18n::gettext;
 use gpui::AnyElement;
 use gpui::App;
 use gpui::Entity;
@@ -8,7 +9,6 @@ use gpui::px;
 use gpui_component::ActiveTheme;
 use gpui_component::IconName;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
 
 use super::super::super::components::property_table;
 

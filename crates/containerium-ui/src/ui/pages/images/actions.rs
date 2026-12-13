@@ -1,11 +1,11 @@
 use super::dialogs as image_dialogs;
 use crate::state::ClientEntity;
 use crate::ui::components::toolbar_button;
+use containerium_core::i18n::gettext;
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement, ParentElement, px};
 use gpui_component::h_flex;
 use gpui_kit_assets::IconName;
-use containerium_core::i18n::gettext;
 
 pub(in crate::ui::pages) fn secondary_actions(
     client: Entity<ClientEntity>,

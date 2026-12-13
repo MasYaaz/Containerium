@@ -19,6 +19,10 @@ pub fn render_pods_panel<V: Render>(
         }
     });
     let count = items.len();
+    let pending_items = items
+        .iter()
+        .map(|pod| client.read(cx).pod_pending_action(&pod.id))
+        .collect::<Vec<_>>();
     let theme = cx.theme();
     let border_color = theme.border;
     let muted_fg = theme.muted_foreground;
@@ -96,6 +100,7 @@ pub fn render_pods_panel<V: Render>(
                             let pod = &items[ix];
                             let status = PodStatus::from(pod.status);
                             let pid = pod.id.clone();
+                            let pending = pending_items[ix];
                             let select_id = pid.clone();
                             let select_row = on_select.clone();
 
@@ -114,7 +119,12 @@ pub fn render_pods_panel<V: Render>(
                                                 .text_sm()
                                                 .child(SharedString::from(pod.name.clone())),
                                         )
-                                        .child(pod_status_tag(status)),
+                                        .child(status_transition(
+                                            pod_status_tag(status),
+                                            "pod",
+                                            &pid,
+                                            &format!("{status:?}"),
+                                        )),
                                     short_id(&pid).to_owned(),
                                     muted_fg,
                                 ))
@@ -124,39 +134,49 @@ pub fn render_pods_panel<V: Render>(
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                compact_icon_action_button(
+                                                pending_or_disabled_action_button(
                                                     ("start-p", ix),
-                                                    IconName::Play,
-                                                    gettext("Start pod"),
-                                                    IconActionTone::Primary,
+                                                    ResourceAction::Start,
+                                                    pending,
+                                                    compact_icon_action_button(
+                                                        ("start-p", ix),
+                                                        IconName::Play,
+                                                        gettext("Start pod"),
+                                                        IconActionTone::Primary,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.start_pod(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
-                                                .on_click(move |_, _, cx| {
-                                                    cx.stop_propagation();
-                                                    client.update(cx, |c, cx| {
-                                                        c.start_pod(id.clone(), cx);
-                                                    });
-                                                }),
                                             )
                                         })
                                         .when(status.can_stop(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
-                                                compact_icon_action_button(
+                                                pending_or_disabled_action_button(
                                                     ("stop-p", ix),
-                                                    IconName::Square,
-                                                    gettext("Stop pod"),
-                                                    IconActionTone::Quiet,
+                                                    ResourceAction::Stop,
+                                                    pending,
+                                                    compact_icon_action_button(
+                                                        ("stop-p", ix),
+                                                        IconName::Square,
+                                                        gettext("Stop pod"),
+                                                        IconActionTone::Quiet,
+                                                    )
+                                                    .on_click(move |_, _, cx| {
+                                                        cx.stop_propagation();
+                                                        client.update(cx, |c, cx| {
+                                                            c.stop_pod(id.clone(), cx);
+                                                        });
+                                                    }),
                                                 )
-                                                .on_click(move |_, _, cx| {
-                                                    cx.stop_propagation();
-                                                    client.update(cx, |c, cx| {
-                                                        c.stop_pod(id.clone(), cx);
-                                                    });
-                                                }),
                                             )
                                         })
-                                        .when(status.can_restart(), |row| {
+                                        .when(pending.is_none() && status.can_restart(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
@@ -174,7 +194,7 @@ pub fn render_pods_panel<V: Render>(
                                                 }),
                                             )
                                         })
-                                        .when(status.can_pause(), |row| {
+                                        .when(pending.is_none() && status.can_pause(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
@@ -192,7 +212,7 @@ pub fn render_pods_panel<V: Render>(
                                                 }),
                                             )
                                         })
-                                        .when(status.can_resume(), |row| {
+                                        .when(pending.is_none() && status.can_resume(), |row| {
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             row.child(
@@ -210,7 +230,7 @@ pub fn render_pods_panel<V: Render>(
                                                 }),
                                             )
                                         })
-                                        .child({
+                                        .when(pending.is_none(), |row| row.child({
                                             let client = client_for_list.clone();
                                             let id = pid.clone();
                                             compact_icon_action_button(
@@ -227,6 +247,17 @@ pub fn render_pods_panel<V: Render>(
                                                     });
                                                 },
                                             )
+                                        }))
+                                        .when_some(
+                                            pending.filter(|action| {
+                                                *action != ResourceAction::Start
+                                                    && *action != ResourceAction::Stop
+                                            }),
+                                            |row, action| {
+                                            row.child(pending_action_button(
+                                                ("pod-pending-action", ix),
+                                                action,
+                                            ))
                                         }),
                                 )
                         })

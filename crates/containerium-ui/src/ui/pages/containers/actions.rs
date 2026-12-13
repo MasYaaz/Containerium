@@ -1,14 +1,15 @@
+use containerium_core::domain::ContainerStatus;
+use containerium_core::i18n::gettext;
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement, ParentElement, px};
 use gpui_component::h_flex;
 use gpui_kit_assets::IconName;
-use containerium_core::domain::ContainerStatus;
-use containerium_core::i18n::gettext;
 
 use super::dialogs as container_dialogs;
 use crate::state::ClientEntity;
+use crate::state::ResourceAction;
 use crate::ui::components::confirm_dialog::open_confirm_dialog;
-use crate::ui::components::{IconActionTone, icon_action_button, toolbar_button};
+use crate::ui::components::{IconActionTone, icon_action_button};
 
 pub(in crate::ui::pages) fn secondary_actions(
     client: Entity<ClientEntity>,
@@ -16,18 +17,17 @@ pub(in crate::ui::pages) fn secondary_actions(
     name: String,
     has_healthcheck: bool,
     manual_health_check: bool,
-    kube_generation: bool,
 ) -> AnyElement {
     let mut buttons = h_flex().gap(px(6.0)).flex_wrap();
     let c = client.clone();
     let rename_id = id.clone();
     let rename_name = name.clone();
     buttons = buttons.child(
-        toolbar_button(
+        icon_action_button(
             "rename-container",
             IconName::Pencil,
             gettext("Rename"),
-            false,
+            IconActionTone::Quiet,
         )
         .on_click(move |_, window, cx| {
             container_dialogs::open_rename_container_dialog(
@@ -42,11 +42,11 @@ pub(in crate::ui::pages) fn secondary_actions(
     let c = client.clone();
     let commit_id = id.clone();
     buttons = buttons.child(
-        toolbar_button(
+        icon_action_button(
             "commit-container",
             IconName::GitCommitHorizontal,
             gettext("Commit"),
-            false,
+            IconActionTone::Quiet,
         )
         .on_click(move |_, window, cx| {
             container_dialogs::open_commit_container_dialog(
@@ -60,11 +60,11 @@ pub(in crate::ui::pages) fn secondary_actions(
     let c = client.clone();
     let upload_id = id.clone();
     buttons = buttons.child(
-        toolbar_button(
+        icon_action_button(
             "copy-to-container",
             IconName::ArrowDownToLine,
             gettext("Copy In"),
-            false,
+            IconActionTone::Quiet,
         )
         .on_click(move |_, window, cx| {
             container_dialogs::open_container_copy_dialog(
@@ -79,11 +79,11 @@ pub(in crate::ui::pages) fn secondary_actions(
     let c = client.clone();
     let download_id = id.clone();
     buttons = buttons.child(
-        toolbar_button(
+        icon_action_button(
             "copy-from-container",
             IconName::ArrowUpFromLine,
             gettext("Copy Out"),
-            false,
+            IconActionTone::Quiet,
         )
         .on_click(move |_, window, cx| {
             container_dialogs::open_container_copy_dialog(
@@ -99,28 +99,14 @@ pub(in crate::ui::pages) fn secondary_actions(
         let c = client.clone();
         let health_id = id.clone();
         buttons = buttons.child(
-            toolbar_button(
+            icon_action_button(
                 "healthcheck-container",
                 IconName::HeartPulse,
                 gettext("Health Check"),
-                false,
+                IconActionTone::Quiet,
             )
             .on_click(move |_, _, cx| {
                 c.update(cx, |c, cx| c.healthcheck_container(health_id.clone(), cx))
-            }),
-        );
-    }
-    if kube_generation {
-        let c = client;
-        buttons = buttons.child(
-            toolbar_button(
-                "generate-container-yaml",
-                IconName::Code,
-                gettext("Kubernetes YAML"),
-                false,
-            )
-            .on_click(move |_, _, cx| {
-                c.update(cx, |c, cx| c.generate_kube_yaml(id.clone(), false, cx))
             }),
         );
     }
@@ -132,13 +118,14 @@ pub(in crate::ui::pages) fn controls(
     id: String,
     name: String,
     status: ContainerStatus,
+    pending: Option<ResourceAction>,
 ) -> AnyElement {
     let mut controls = h_flex()
         .items_center()
         .flex_wrap()
         .justify_end()
         .gap(px(6.0));
-    if status.can_start() {
+    if pending.is_none() && status.can_start() {
         let c = client.clone();
         let action_id = id.clone();
         controls = controls.child(
@@ -153,7 +140,7 @@ pub(in crate::ui::pages) fn controls(
             }),
         );
     }
-    if status.can_restart() {
+    if pending.is_none() && status.can_restart() {
         let c = client.clone();
         let action_id = id.clone();
         controls = controls.child(
@@ -168,7 +155,7 @@ pub(in crate::ui::pages) fn controls(
             }),
         );
     }
-    if status.can_stop() {
+    if pending.is_none() && status.can_stop() {
         let c = client.clone();
         let action_id = id.clone();
         controls = controls.child(
@@ -183,7 +170,7 @@ pub(in crate::ui::pages) fn controls(
             }),
         );
     }
-    if status.can_pause() {
+    if pending.is_none() && status.can_pause() {
         let c = client.clone();
         let action_id = id.clone();
         controls = controls.child(
@@ -198,7 +185,7 @@ pub(in crate::ui::pages) fn controls(
             }),
         );
     }
-    if status.can_resume() {
+    if pending.is_none() && status.can_resume() {
         let c = client.clone();
         let action_id = id.clone();
         controls = controls.child(
@@ -213,7 +200,7 @@ pub(in crate::ui::pages) fn controls(
             }),
         );
     }
-    if status.can_force_delete() {
+    if pending.is_none() && status.can_force_delete() {
         let c = client;
         let action_id = id;
         controls = controls.child(
@@ -239,6 +226,12 @@ pub(in crate::ui::pages) fn controls(
                 );
             }),
         );
+    }
+    if let Some(action) = pending {
+        controls = controls.child(super::super::pending_action_button(
+            "details-pending-action",
+            action,
+        ));
     }
     controls.into_any_element()
 }

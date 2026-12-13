@@ -7,5 +7,6 @@ pub mod volumes;
 
 pub use client::ClientEntity;
 pub use client::ClientEvent;
+pub use client::ResourceAction;
 pub use connection_manager::ConnectionManagerEntity;
 pub use connection_manager::ConnectionManagerEvent;

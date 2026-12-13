@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use containerium_core::i18n::gettext;
 use gpui::App;
 use gpui::AppContext;
 use gpui::Context;
@@ -22,7 +23,6 @@ use gpui_component::h_flex;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
 
 use crate::state::ConnectionManagerEntity;
 
