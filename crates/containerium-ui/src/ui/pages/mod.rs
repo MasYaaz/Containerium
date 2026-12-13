@@ -90,7 +90,7 @@ pub(crate) fn container_summary(container: &dto::Container) -> &dto::ContainerSu
     }
 }
 
-mod actions;
+mod activity_log;
 pub(crate) mod containers;
 mod details;
 mod engine_info;
@@ -100,8 +100,9 @@ pub(crate) mod inspect;
 pub(crate) mod pods;
 mod settings;
 pub(crate) mod volumes;
+pub(crate) mod welcome;
 
-pub use actions::render_actions_panel;
+pub use activity_log::render_activity_log_panel;
 pub use containers::render_containers_panel;
 pub use details::{DetailsTab, render_details_view};
 pub use engine_info::render_info_panel;

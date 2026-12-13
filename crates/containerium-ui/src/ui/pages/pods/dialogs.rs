@@ -1,4 +1,14 @@
-use super::*;
+use gpui::{App, AppContext, Entity, ParentElement, Styled, Window, px};
+use gpui_component::WindowExt;
+use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::h_flex;
+use gpui_component::input::InputState;
+use gpui_component::v_flex;
+use pods_core::i18n::gettext;
+use pods_engine::opts;
+
+use crate::state::ClientEntity;
+use crate::ui::components::form_field::labeled_input;
 
 pub fn open_create_pod_dialog(client: Entity<ClientEntity>, window: &mut Window, cx: &mut App) {
     let name_input = cx.new(|cx| InputState::new(window, cx).placeholder(gettext("Pod name")));

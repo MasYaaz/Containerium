@@ -2,9 +2,9 @@
 members = [
     "crates/containerium-engine",
     "crates/containerium-core",
-    "crates/containerium-gpui",
+    "crates/containerium-ui",
 ]
-default-members = ["crates/containerium-gpui"]
+default-members = ["crates/containerium-ui"]
 resolver = "2"
 
 [profile.release]

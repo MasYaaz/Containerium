@@ -1,5 +1,5 @@
+use super::dialogs as container_dialogs;
 use super::*;
-use crate::ui::dialogs;
 
 struct ContainerRowItem {
     id: String,
@@ -100,7 +100,7 @@ fn render_container_grid<V: Render>(
                                                     ))
                                                     .on_click(move |_, window, cx| {
                                                         cx.stop_propagation();
-                                                        dialogs::open_rename_container_dialog(
+                                                        container_dialogs::open_rename_container_dialog(
                                                             rename_client.clone(),
                                                             rename_id.clone(),
                                                             rename_name.clone(),
@@ -547,7 +547,7 @@ pub fn render_containers_panel<V: Render>(
                                         .tooltip(gettext("Create container"))
                                         .accessibility_label(gettext("Create container"))
                                         .on_click(move |_, window, cx| {
-                                            dialogs::open_create_container_dialog(
+                                            container_dialogs::open_create_container_dialog(
                                                 c.clone(),
                                                 window,
                                                 cx,

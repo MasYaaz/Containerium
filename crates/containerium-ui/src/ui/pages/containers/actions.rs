@@ -5,10 +5,10 @@ use gpui_kit_assets::IconName;
 use pods_core::domain::ContainerStatus;
 use pods_core::i18n::gettext;
 
+use super::dialogs as container_dialogs;
 use crate::state::ClientEntity;
 use crate::ui::components::confirm_dialog::open_confirm_dialog;
 use crate::ui::components::{IconActionTone, icon_action_button, toolbar_button};
-use crate::ui::dialogs;
 
 pub(in crate::ui::pages) fn secondary_actions(
     client: Entity<ClientEntity>,
@@ -30,7 +30,7 @@ pub(in crate::ui::pages) fn secondary_actions(
             false,
         )
         .on_click(move |_, window, cx| {
-            dialogs::open_rename_container_dialog(
+            container_dialogs::open_rename_container_dialog(
                 c.clone(),
                 rename_id.clone(),
                 rename_name.clone(),
@@ -49,7 +49,12 @@ pub(in crate::ui::pages) fn secondary_actions(
             false,
         )
         .on_click(move |_, window, cx| {
-            dialogs::open_commit_container_dialog(c.clone(), commit_id.clone(), window, cx)
+            container_dialogs::open_commit_container_dialog(
+                c.clone(),
+                commit_id.clone(),
+                window,
+                cx,
+            )
         }),
     );
     let c = client.clone();
@@ -62,7 +67,13 @@ pub(in crate::ui::pages) fn secondary_actions(
             false,
         )
         .on_click(move |_, window, cx| {
-            dialogs::open_container_copy_dialog(c.clone(), upload_id.clone(), true, window, cx)
+            container_dialogs::open_container_copy_dialog(
+                c.clone(),
+                upload_id.clone(),
+                true,
+                window,
+                cx,
+            )
         }),
     );
     let c = client.clone();
@@ -75,7 +86,13 @@ pub(in crate::ui::pages) fn secondary_actions(
             false,
         )
         .on_click(move |_, window, cx| {
-            dialogs::open_container_copy_dialog(c.clone(), download_id.clone(), false, window, cx)
+            container_dialogs::open_container_copy_dialog(
+                c.clone(),
+                download_id.clone(),
+                false,
+                window,
+                cx,
+            )
         }),
     );
     if manual_health_check && has_healthcheck {

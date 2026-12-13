@@ -1,5 +1,5 @@
+use super::dialogs as pod_dialogs;
 use super::*;
-use crate::ui::dialogs;
 
 pub fn render_pods_panel<V: Render>(
     view: Entity<V>,
@@ -54,7 +54,7 @@ pub fn render_pods_panel<V: Render>(
                                 .tooltip(gettext("Create pod"))
                                 .accessibility_label(gettext("Create pod"))
                                 .on_click(move |_, window, cx| {
-                                    dialogs::open_create_pod_dialog(c.clone(), window, cx);
+                                    pod_dialogs::open_create_pod_dialog(c.clone(), window, cx);
                                 })
                         })
                         .child({

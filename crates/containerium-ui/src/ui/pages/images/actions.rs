@@ -1,6 +1,6 @@
+use super::dialogs as image_dialogs;
 use crate::state::ClientEntity;
 use crate::ui::components::toolbar_button;
-use crate::ui::dialogs;
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement, ParentElement, px};
 use gpui_component::h_flex;
@@ -14,13 +14,15 @@ pub(in crate::ui::pages) fn secondary_actions(
     let c = client.clone();
     let tag_id = id.clone();
     let add_tag = toolbar_button("tag-image", IconName::Tag, gettext("Add Tag"), false).on_click(
-        move |_, window, cx| dialogs::open_image_tag_dialog(c.clone(), tag_id.clone(), window, cx),
+        move |_, window, cx| {
+            image_dialogs::open_image_tag_dialog(c.clone(), tag_id.clone(), window, cx)
+        },
     );
     let c = client.clone();
     let untag_id = id.clone();
     let remove_tag = toolbar_button("untag-image", IconName::TagX, gettext("Remove Tag"), false)
         .on_click(move |_, window, cx| {
-            dialogs::open_image_untag_dialog(c.clone(), untag_id.clone(), window, cx)
+            image_dialogs::open_image_untag_dialog(c.clone(), untag_id.clone(), window, cx)
         });
     h_flex()
         .gap(px(6.0))
@@ -29,7 +31,7 @@ pub(in crate::ui::pages) fn secondary_actions(
         .child(
             toolbar_button("push-image", IconName::ArrowUp, gettext("Push"), true).on_click(
                 move |_, window, cx| {
-                    dialogs::open_push_image_dialog(client.clone(), id.clone(), window, cx)
+                    image_dialogs::open_push_image_dialog(client.clone(), id.clone(), window, cx)
                 },
             ),
         )

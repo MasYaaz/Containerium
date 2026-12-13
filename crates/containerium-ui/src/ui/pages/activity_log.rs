@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn render_actions_panel(client: Entity<ClientEntity>, cx: &App) -> impl IntoElement {
+pub fn render_activity_log_panel(client: Entity<ClientEntity>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let border_color = theme.border;
     let muted_fg = theme.muted_foreground;

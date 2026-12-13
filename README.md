@@ -16,7 +16,7 @@ Check the workspace with:
 cargo check --workspace
 ```
 
-The GPUI application is in `crates/containerium-gpui`; shared settings and domain types are in `crates/containerium-core`; engine APIs are in `crates/containerium-engine`.
+The GPUI application is in `crates/containerium-ui`; shared settings and domain types are in `crates/containerium-core`; engine APIs are in `crates/containerium-engine`.
 
 ## Feature guide
 
