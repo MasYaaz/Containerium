@@ -1,15 +1,14 @@
 mod assets;
+mod root;
 mod state;
+mod theme;
 mod ui;
 
 use std::str::FromStr;
 
 use gpui::Application;
-use gpui_component::Theme;
-use gpui_component::ThemeMode;
 use pods_core::i18n;
 use pods_core::settings::AppSettings;
-use pods_core::settings::AppThemeMode;
 
 use self::assets::Assets;
 
@@ -55,13 +54,8 @@ fn main() {
             gpui_component::init(cx);
             gpui_component::set_locale(&locale);
 
-            let initial_theme = match settings.theme_mode {
-                AppThemeMode::System => ThemeMode::from(cx.window_appearance()),
-                AppThemeMode::Light => ThemeMode::Light,
-                AppThemeMode::Dark => ThemeMode::Dark,
-            };
-            Theme::change(initial_theme, None, cx);
+            theme::initialize(settings.theme_mode, cx);
 
-            ui::open_main_window(settings, cx);
+            root::open_main_window(settings, cx);
         });
 }

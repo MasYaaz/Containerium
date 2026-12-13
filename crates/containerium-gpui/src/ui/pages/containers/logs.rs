@@ -18,26 +18,14 @@ use gpui_component::Sizable;
 use gpui_component::button::Button;
 use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
-use gpui_component::input::Editor;
-use gpui_component::input::EditorState;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
-use gpui_component::spinner::Spinner;
 use gpui_component::v_flex;
 use gpui_component::v_virtual_list;
 use pods_core::i18n::gettext;
 use pods_core::rt::Pipe;
-use pods_core::rt::Promise;
 use pods_engine::Engine;
 use pods_engine::opts::LogsOpts;
-
-#[derive(Debug, Clone)]
-pub enum InspectTarget {
-    Container(String),
-    Pod(String),
-    Image(String),
-    Volume(String),
-}
 
 pub struct LogViewerEntity {
     engine: Engine,
@@ -282,104 +270,6 @@ impl Render for LogViewerEntity {
                         .size_full()
                         .into_any_element()
                     }),
-            )
-    }
-}
-
-pub struct InspectViewerEntity {
-    editor: Entity<EditorState>,
-    loading: bool,
-    error: Option<String>,
-}
-
-impl InspectViewerEntity {
-    pub fn new(
-        engine: Engine,
-        target: InspectTarget,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let editor = cx.new(|cx| EditorState::new(window, cx));
-        let mut entity = Self {
-            editor,
-            loading: true,
-            error: None,
-        };
-        entity.load(engine, target, window, cx);
-        entity
-    }
-
-    fn load(
-        &mut self,
-        engine: Engine,
-        target: InspectTarget,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.loading = true;
-        self.error = None;
-        let editor = self.editor.clone();
-
-        window
-            .spawn(cx, async move |cx| {
-                let res = Promise::new(async move {
-                    let raw = match target {
-                        InspectTarget::Container(id) => engine.containers().get(id).json().await?,
-                        InspectTarget::Pod(id) => engine.pods().get(id).json().await?,
-                        InspectTarget::Image(id) => engine.images().get(id).json().await?,
-                        InspectTarget::Volume(name) => engine.volumes().get(name).json().await?,
-                    };
-                    let formatted = match serde_json::from_str::<serde_json::Value>(&raw) {
-                        Ok(val) => serde_json::to_string_pretty(&val).unwrap_or(raw),
-                        Err(_) => raw,
-                    };
-                    anyhow::Ok(formatted)
-                })
-                .exec()
-                .await;
-
-                let _ = cx.update(|window, cx| {
-                    if let Ok(text) = res {
-                        editor.update(cx, |ed, cx| {
-                            ed.set_value(text, window, cx);
-                        });
-                    }
-                });
-            })
-            .detach();
-
-        // Mark loading complete once initial spawn is scheduled; editor updates reactively
-        self.loading = false;
-    }
-}
-
-impl Render for InspectViewerEntity {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
-            .flex_1()
-            .size_full()
-            .gap(px(8.0))
-            .when(self.loading, |el| {
-                el.child(
-                    h_flex()
-                        .gap(px(8.0))
-                        .child(Spinner::new())
-                        .child(gettext("Loading JSON...")),
-                )
-            })
-            .when_some(self.error.as_ref(), |el, err| {
-                el.child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().danger)
-                        .child(SharedString::from(err.clone())),
-                )
-            })
-            .child(
-                div()
-                    .flex_1()
-                    .size_full()
-                    .child(Editor::new(&self.editor).readonly(true).h_full()),
             )
     }
 }

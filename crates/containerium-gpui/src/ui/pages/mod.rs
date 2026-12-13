@@ -1,0 +1,112 @@
+use std::collections::HashMap;
+
+use gpui::App;
+use gpui::ClipboardItem;
+use gpui::Entity;
+use gpui::IntoElement;
+use gpui::ParentElement;
+use gpui::Render;
+use gpui::SharedString;
+use gpui::StatefulInteractiveElement;
+use gpui::Styled;
+use gpui::div;
+use gpui::prelude::*;
+use gpui::px;
+use gpui_component::ActiveTheme;
+use gpui_component::IconName;
+use gpui_component::Sizable;
+use gpui_component::StyledExt;
+use gpui_component::button::Button;
+use gpui_component::button::ButtonVariants;
+use gpui_component::checkbox::Checkbox;
+use gpui_component::h_flex;
+use gpui_component::input::Input;
+use gpui_component::input::InputState;
+use gpui_component::progress::Progress;
+use gpui_component::scroll::ScrollableElement;
+use gpui_component::spinner::Spinner;
+use gpui_component::tag::Tag;
+use gpui_component::v_flex;
+use gpui_component::v_virtual_list;
+use pods_core::domain::ActionState;
+use pods_core::domain::ContainerStatus;
+use pods_core::domain::PodStatus;
+use pods_core::i18n::gettext;
+use pods_engine::dto;
+use pods_engine::opts;
+
+use crate::state::ClientEntity;
+
+use super::components::{
+    IconActionTone, compact_icon_action_button, empty_state, page_shell, page_title,
+    resource_actions, resource_row, resource_summary,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelTab {
+    Containers,
+    Pods,
+    Images,
+    ImageSearch,
+    Volumes,
+    Actions,
+    Info,
+    Settings,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SelectedItem {
+    None,
+    Container(String),
+    Pod(String),
+    Image(String),
+    Volume(String),
+}
+
+pub fn short_id(id: &str) -> &str {
+    id.get(..12).unwrap_or(id)
+}
+
+pub fn format_bytes(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    const MB: f64 = KB * 1024.0;
+    const GB: f64 = MB * 1024.0;
+    let b = bytes as f64;
+    if b >= GB {
+        format!("{:.2} GiB", b / GB)
+    } else if b >= MB {
+        format!("{:.1} MiB", b / MB)
+    } else if b >= KB {
+        format!("{:.0} KiB", b / KB)
+    } else {
+        format!("{bytes} B")
+    }
+}
+
+pub(crate) fn container_summary(container: &dto::Container) -> &dto::ContainerSummary {
+    match container {
+        dto::Container::Summary(summary) => summary,
+        dto::Container::Inspection(inspection) => &inspection.summary,
+    }
+}
+
+mod actions;
+pub(crate) mod containers;
+mod details;
+mod engine_info;
+mod image_search;
+pub(crate) mod images;
+pub(crate) mod inspect;
+pub(crate) mod pods;
+mod settings;
+pub(crate) mod volumes;
+
+pub use actions::render_actions_panel;
+pub use containers::render_containers_panel;
+pub use details::{DetailsTab, render_details_view};
+pub use engine_info::render_info_panel;
+pub use image_search::render_image_search_panel;
+pub use images::render_images_panel;
+pub use pods::render_pods_panel;
+pub use settings::render_settings_panel;
+pub use volumes::render_volumes_panel;

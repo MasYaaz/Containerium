@@ -1,3 +1,7 @@
+pub mod containers;
+pub mod images;
+pub mod pods;
+pub mod volumes;
 pub mod client;
 pub mod connection_manager;
 

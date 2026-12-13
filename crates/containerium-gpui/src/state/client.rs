@@ -11,6 +11,11 @@ use pods_engine::Engine;
 use pods_engine::dto;
 use pods_engine::opts;
 
+use super::containers::ContainersStore;
+use super::images::ImagesStore;
+use super::pods::PodsStore;
+use super::volumes::VolumesStore;
+
 #[derive(Debug, Clone)]
 pub enum ClientEvent {
     Refreshed,
@@ -32,12 +37,12 @@ pub struct ClientEntity {
     engine_type: EngineType,
     capabilities: Capabilities,
     info: Option<dto::Info>,
-    containers: Vec<dto::Container>,
-    images: Vec<dto::ImageSummary>,
+    containers: ContainersStore,
+    images: ImagesStore,
     image_search_results: Vec<dto::ImageSearchResponseItem>,
     image_history: Vec<dto::ImageHistoryEntry>,
-    pods: Vec<dto::PodSummary>,
-    volumes: Vec<dto::Volume>,
+    pods: PodsStore,
+    volumes: VolumesStore,
     actions: Vec<ActionItem>,
     next_action_id: u64,
 }
@@ -55,12 +60,12 @@ impl ClientEntity {
             engine_type,
             capabilities,
             info: None,
-            containers: Vec::new(),
-            images: Vec::new(),
+            containers: ContainersStore::default(),
+            images: ImagesStore::default(),
             image_search_results: Vec::new(),
             image_history: Vec::new(),
-            pods: Vec::new(),
-            volumes: Vec::new(),
+            pods: PodsStore::default(),
+            volumes: VolumesStore::default(),
             actions: Vec::new(),
             next_action_id: 1,
         };
@@ -90,19 +95,19 @@ impl ClientEntity {
     }
 
     pub fn containers(&self) -> &[dto::Container] {
-        &self.containers
+        self.containers.items()
     }
 
     pub fn images(&self) -> &[dto::ImageSummary] {
-        &self.images
+        self.images.items()
     }
 
     pub fn pods(&self) -> &[dto::PodSummary] {
-        &self.pods
+        self.pods.items()
     }
 
     pub fn volumes(&self) -> &[dto::Volume] {
-        &self.volumes
+        self.volumes.items()
     }
 
     pub fn image_search_results(&self) -> &[dto::ImageSearchResponseItem] {
@@ -237,10 +242,10 @@ impl ClientEntity {
                 match res {
                     Ok((info, containers, images, pods, volumes)) => {
                         this.info = info;
-                        this.containers = containers;
-                        this.images = images;
-                        this.pods = pods;
-                        this.volumes = volumes;
+                        this.containers.replace(containers);
+                        this.images.replace(images);
+                        this.pods.replace(pods);
+                        this.volumes.replace(volumes);
                         cx.emit(ClientEvent::Refreshed);
                     }
                     Err(err) => {
