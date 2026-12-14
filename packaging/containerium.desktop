@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Containerium
+GenericName=Container Manager
+Comment=Manage Podman and Docker containers
+Exec=containerium
+Icon=containerium
+Terminal=false
+Categories=System;Utility;
+StartupNotify=true

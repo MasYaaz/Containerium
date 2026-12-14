@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use containerium_core::i18n::gettext;
@@ -1090,6 +1091,12 @@ pub fn open_main_window(settings: AppSettings, cx: &mut App) {
         window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
         window_min_size: Some(gpui::size(px(720.0), px(480.0))),
         titlebar: Some(TitleBar::title_bar_options()),
+        app_id: Some("io.github.masyaaz.Containerium".to_owned()),
+        icon: Some(Arc::new(
+            image::load_from_memory(include_bytes!("../../../data/icons/containerium.png"))
+                .expect("embedded Containerium icon should be valid")
+                .into_rgba8(),
+        )),
         ..Default::default()
     };
 

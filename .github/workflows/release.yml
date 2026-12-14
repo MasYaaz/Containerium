@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-linux:
     name: Build Linux x86_64
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -20,8 +20,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype-dev \
-            libssl-dev libvulkan-dev pkg-config \
+            libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype6-dev \
+            dpkg-dev libssl-dev libvulkan-dev librsvg2-bin pkg-config \
             libwayland-dev libx11-dev libx11-xcb-dev libxcb-randr0-dev \
             libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xkb-dev \
             libxkbcommon-dev libxkbcommon-x11-dev
@@ -41,19 +41,76 @@ jobs:
       - name: Build
         run: cargo build --locked --release -p containerium-ui
 
-      - name: Package Linux archive
+      - name: Package Linux formats
         shell: bash
         run: |
+          set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          stage="dist/containerium-$version-linux-x86_64"
-          mkdir -p "$stage"
-          install -m 755 target/release/containerium "$stage/containerium"
-          cp COPYING README.md "$stage/"
-          archive="$stage.tar.gz"
-          tar -C dist -czf "$archive" "containerium-$version-linux-x86_64"
-          archive_name="$(basename "$archive")"
-          (cd dist && sha256sum "$archive_name" > "$archive_name.sha256")
-          rm -rf "$stage"
+          mkdir -p dist
+
+          # Portable tarball
+          tar_stage="dist/containerium-$version-linux-x86_64"
+          mkdir -p "$tar_stage"
+          install -m 755 target/release/containerium "$tar_stage/containerium"
+          cp COPYING README.md "$tar_stage/"
+          tar -C dist -czf "$tar_stage.tar.gz" "containerium-$version-linux-x86_64"
+          rm -rf "$tar_stage"
+
+          # Debian package
+          deb_root="$(mktemp -d)"
+          install -Dm755 target/release/containerium "$deb_root/usr/bin/containerium"
+          install -Dm644 data/icons/containerium.svg \
+            "$deb_root/usr/share/icons/hicolor/scalable/apps/containerium.svg"
+          install -Dm644 COPYING "$deb_root/usr/share/doc/containerium/copyright"
+          install -Dm644 README.md "$deb_root/usr/share/doc/containerium/README.md"
+          install -Dm644 packaging/containerium.desktop \
+            "$deb_root/usr/share/applications/containerium.desktop"
+          deb_depends="$(dpkg-shlibdeps -O -e target/release/containerium \
+            | sed -n 's/^shlibs:Depends=//p')"
+          test -n "$deb_depends"
+          deb_depends="$deb_depends, libvulkan1"
+          mkdir -p "$deb_root/DEBIAN"
+          cat > "$deb_root/DEBIAN/control" <<EOF
+          Package: containerium
+          Version: $version
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: Aflah Mahdi Yazdi
+          Depends: $deb_depends
+          Homepage: https://github.com/MasYaaz/Containerium
+          Description: Desktop application for managing containers
+           Manage Podman and Docker containers, pods, images, and volumes.
+          EOF
+          dpkg-deb --build --root-owner-group "$deb_root" "dist/containerium_${version}_amd64.deb"
+          rm -rf "$deb_root"
+
+          # AppImage
+          icon_dir="$(mktemp -d)"
+          icon_png="$icon_dir/containerium.png"
+          rsvg-convert -w 256 -h 256 data/icons/containerium.svg > "$icon_png"
+          desktop_file="$(realpath packaging/containerium.desktop)"
+          install -Dm644 COPYING \
+            AppDir/usr/share/doc/containerium/copyright
+          install -Dm644 README.md \
+            AppDir/usr/share/doc/containerium/README.md
+          wget --no-verbose -O linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage
+          LDAI_OUTPUT="$PWD/dist/containerium-$version-linux-x86_64.AppImage" \
+          LINUXDEPLOY_OUTPUT_VERSION="$version" APPIMAGE_EXTRACT_AND_RUN=1 \
+            ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+              --executable target/release/containerium \
+              --desktop-file "$desktop_file" \
+              --icon-file "$icon_png" \
+              --output appimage
+          rm -rf AppDir linuxdeploy-x86_64.AppImage "$icon_dir"
+
+          (cd dist && sha256sum \
+            "containerium-$version-linux-x86_64.tar.gz" \
+            "containerium-$version-linux-x86_64.AppImage" \
+            "containerium_${version}_amd64.deb" \
+            > "containerium-$version-linux-x86_64.sha256")
 
       - uses: actions/upload-artifact@v7
         with:
@@ -112,10 +169,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  draft-release:
-    name: Create draft GitHub Release
+  create-release:
+    name: Publish GitHub Release
     needs: [build-linux, build-windows]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
@@ -124,11 +181,11 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Publish release draft with binaries and checksums
+      - name: Publish release with binaries and checksums
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
-          draft: true
+          draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
           fail_on_unmatched_files: true

@@ -18,7 +18,7 @@ cargo check --workspace
 
 ## Download a release
 
-GitHub Releases provide x86_64 builds for Linux (`.tar.gz`) and Windows (`.zip`), along with SHA-256 checksums. Linux builds require system graphics and audio libraries, X11 or Wayland, and a Vulkan-capable driver. Windows builds are provided as a portable `.exe` archive.
+GitHub Releases provide x86_64 builds for Linux (`.AppImage`, `.deb`, and `.tar.gz`) and Windows (`.zip`), along with SHA-256 checksums. Linux builds require system graphics and audio libraries, X11 or Wayland, and a Vulkan-capable driver. Windows builds are provided as a portable `.exe` archive.
 
 To create a release, make sure the package versions in the workspace match the version you want to publish, then push a matching version tag. For the current `0.0.1` version:
 
@@ -27,7 +27,7 @@ git tag -a v0.0.1 -m "Containerium 0.0.1"
 git push origin v0.0.1
 ```
 
-The release workflow builds both platforms and creates a **draft** GitHub Release. Review its notes and assets on GitHub, then publish it there. Future release tags must match the `containerium-ui` Cargo package version.
+The release workflow builds both platforms and publishes a GitHub Release with generated notes and checksums. Future release tags must match the `containerium-ui` Cargo package version.
 
 The GPUI application is in `crates/containerium-ui`; shared settings and domain types are in `crates/containerium-core`; engine APIs are in `crates/containerium-engine`.
 
