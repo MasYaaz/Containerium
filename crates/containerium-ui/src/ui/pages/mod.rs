@@ -40,7 +40,7 @@ use crate::state::{ClientEntity, ResourceAction};
 
 use super::components::{
     IconActionTone, compact_icon_action_button, empty_state, page_shell, page_title,
-    resource_actions, resource_row, resource_summary, status_transition,
+    resource_actions, resource_row, resource_summary, scrollable_page, status_transition,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

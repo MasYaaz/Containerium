@@ -6,9 +6,9 @@ mod ui;
 
 use std::str::FromStr;
 
-use gpui::Application;
 use containerium_core::i18n;
 use containerium_core::settings::AppSettings;
+use gpui::Application;
 
 use self::assets::Assets;
 
@@ -55,6 +55,7 @@ fn main() {
             gpui_component::set_locale(&locale);
 
             theme::initialize(settings.theme_mode, cx);
+            theme::set_window_rounding(settings.rounded_window_corners, cx);
 
             root::open_main_window(settings, cx);
         });

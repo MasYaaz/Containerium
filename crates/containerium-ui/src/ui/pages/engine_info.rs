@@ -38,7 +38,8 @@ pub fn render_info_panel(client: Entity<ClientEntity>, cx: &App) -> impl IntoEle
         }
     }
 
-    page_shell()
-        .child(page_title(gettext("Engine Information")))
-        .child(list)
+    scrollable_page(
+        page_title(gettext("Engine Information")).into_any_element(),
+        list.into_any_element(),
+    )
 }

@@ -51,6 +51,8 @@ pub struct ClientEntity {
     containers: ContainersStore,
     images: ImagesStore,
     image_search_results: Vec<dto::ImageSearchResponseItem>,
+    image_searching: bool,
+    image_search_request: u64,
     image_history: Vec<dto::ImageHistoryEntry>,
     pods: PodsStore,
     volumes: VolumesStore,
@@ -75,6 +77,8 @@ impl ClientEntity {
             containers: ContainersStore::default(),
             images: ImagesStore::default(),
             image_search_results: Vec::new(),
+            image_searching: false,
+            image_search_request: 0,
             image_history: Vec::new(),
             pods: PodsStore::default(),
             volumes: VolumesStore::default(),
@@ -137,6 +141,10 @@ impl ClientEntity {
         &self.image_search_results
     }
 
+    pub fn image_searching(&self) -> bool {
+        self.image_searching
+    }
+
     pub fn image_history(&self) -> &[dto::ImageHistoryEntry] {
         &self.image_history
     }
@@ -158,6 +166,11 @@ impl ClientEntity {
     }
 
     pub fn search_images(&mut self, term: String, registries: Vec<String>, cx: &mut Context<Self>) {
+        self.image_search_request = self.image_search_request.wrapping_add(1);
+        let request_id = self.image_search_request;
+        self.image_searching = true;
+        self.image_search_results.clear();
+        cx.notify();
         let engine = self.engine.clone();
         cx.spawn(async move |this, cx| {
             let result =
@@ -165,6 +178,10 @@ impl ClientEntity {
                     .exec()
                     .await;
             let _ = this.update(cx, |this, cx| {
+                if this.image_search_request != request_id {
+                    return;
+                }
+                this.image_searching = false;
                 match result {
                     Ok(items) => {
                         this.image_search_results = items;

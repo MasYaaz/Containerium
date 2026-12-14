@@ -62,6 +62,14 @@ pub enum AppThemeMode {
     System,
 }
 
+#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppWindowFrameMode {
+    System,
+    #[default]
+    Containerium,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ContainersPanelSettings {
@@ -156,19 +164,14 @@ impl Default for PanelSettings {
 #[serde(default)]
 pub struct AppSettings {
     pub theme_mode: AppThemeMode,
-    pub window_width: i32,
-    pub window_height: i32,
+    pub window_frame_mode: AppWindowFrameMode,
+    pub rounded_window_corners: bool,
     pub is_maximized: bool,
     pub last_used_connection: String,
     pub last_used_view: String,
     pub last_used_container_file_path: String,
-    pub prune_all_images: bool,
-    pub prune_external_images: bool,
     pub show_log_timestamps: bool,
-    pub search_use_regex: bool,
-    pub search_regex: bool,
-    pub search_case_sensitive: bool,
-    pub search_whole_word: bool,
+    pub resource_refresh_interval_secs: u64,
     pub image_search_registries: Vec<String>,
     pub text_view_font_scale: f64,
     pub terminal_font_scale: f64,
@@ -179,19 +182,14 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme_mode: AppThemeMode::System,
-            window_width: 900,
-            window_height: 600,
+            window_frame_mode: AppWindowFrameMode::Containerium,
+            rounded_window_corners: true,
             is_maximized: false,
             last_used_connection: String::new(),
             last_used_view: String::new(),
             last_used_container_file_path: String::new(),
-            prune_all_images: false,
-            prune_external_images: false,
             show_log_timestamps: false,
-            search_use_regex: false,
-            search_regex: false,
-            search_case_sensitive: false,
-            search_whole_word: false,
+            resource_refresh_interval_secs: 5,
             image_search_registries: vec![
                 "docker.io".to_owned(),
                 "quay.io".to_owned(),

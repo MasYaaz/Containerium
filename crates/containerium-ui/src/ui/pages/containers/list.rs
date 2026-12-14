@@ -39,8 +39,17 @@ fn render_container_grid<V: Render>(
                         let status = item.status;
                         let pending = item.pending;
                         let pod = item.pod.clone();
-                        let stats = metrics.get(&id).cloned();
-                        let rates = network_rates.get(&id).copied();
+                        // Stats are cached independently from the container list and
+                        // can outlive a stop operation. Never show those stale values
+                        // for a container whose latest engine state is not running.
+                        let show_live_stats =
+                            status == ContainerStatus::Running && pending.is_none();
+                        let stats = show_live_stats
+                            .then(|| metrics.get(&id).cloned())
+                            .flatten();
+                        let rates = show_live_stats
+                            .then(|| network_rates.get(&id).copied())
+                            .flatten();
                         let select = on_select.clone();
                         let select_id = id.clone();
                         let client = client.clone();
@@ -136,24 +145,23 @@ fn render_container_grid<V: Render>(
                                         resource.child(pending_resource_state(action))
                                     })
                                     .child({
-                                        if pending == Some(ResourceAction::Stop) {
+                                        if pending.is_some() {
+                                            // Keep the loading indicator visible, but hide
+                                            // resource values until the action completes.
                                             div().into_any_element()
-                                        } else if status != ContainerStatus::Running
-                                            && stats.is_none()
-                                            && pending.is_none()
-                                        {
-                                            v_flex()
-                                                .justify_center()
-                                                .text_xs()
-                                                .text_color(muted_fg)
-                                                .child(gettext(
-                                                    "Statistik resource tersedia saat container menyala",
-                                                ))
-                                                .into_any_element()
-                                        } else if status != ContainerStatus::Running
-                                            && stats.is_none()
-                                        {
-                                            div().into_any_element()
+                                        } else if status != ContainerStatus::Running {
+                                            if stats.is_none() {
+                                                v_flex()
+                                                    .justify_center()
+                                                    .text_xs()
+                                                    .text_color(muted_fg)
+                                                    .child(gettext(
+                                                        "Statistik resource tersedia saat container menyala",
+                                                    ))
+                                                    .into_any_element()
+                                            } else {
+                                                div().into_any_element()
+                                            }
                                         } else {
                                     let cpu = stats
                                         .as_ref()

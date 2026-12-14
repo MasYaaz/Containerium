@@ -40,9 +40,17 @@ pub struct LogViewerEntity {
 }
 
 impl LogViewerEntity {
+    pub fn set_show_timestamps(&mut self, show_timestamps: bool, cx: &mut Context<Self>) {
+        if self.show_timestamps != show_timestamps {
+            self.show_timestamps = show_timestamps;
+            self.restart_stream(cx);
+        }
+    }
+
     pub fn new(
         engine: Engine,
         container_id: String,
+        show_timestamps: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -55,7 +63,7 @@ impl LogViewerEntity {
             container_id,
             lines: Vec::new(),
             search_input,
-            show_timestamps: false,
+            show_timestamps,
             font_scale: 1.0,
             error: None,
             _stream_task: None,

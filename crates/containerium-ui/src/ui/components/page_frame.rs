@@ -1,5 +1,7 @@
+use gpui::AnyElement;
 use gpui::Div;
 use gpui::Hsla;
+use gpui::InteractiveElement;
 use gpui::IntoElement;
 use gpui::ParentElement;
 use gpui::SharedString;
@@ -8,6 +10,7 @@ use gpui::div;
 use gpui::prelude::FluentBuilder;
 use gpui::px;
 use gpui_component::StyledExt;
+use gpui_component::scroll::ScrollableElement;
 use gpui_component::v_flex;
 
 pub fn page_shell() -> Div {
@@ -18,6 +21,35 @@ pub fn page_shell() -> Div {
         .min_h_0()
         .p(px(20.0))
         .gap(px(16.0))
+}
+
+/// Page layout with a stationary header and a single page-level scroll area.
+pub fn scrollable_page(header: AnyElement, body: AnyElement) -> impl IntoElement {
+    v_flex()
+        .flex_1()
+        .size_full()
+        .min_w_0()
+        .min_h_0()
+        .child(
+            div()
+                .w_full()
+                .flex_none()
+                .px(px(20.0))
+                .pt(px(20.0))
+                .child(header),
+        )
+        .child(
+            div()
+                .id("page-content-scroll")
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .w_full()
+                .overflow_y_scrollbar()
+                .px(px(20.0))
+                .pb(px(20.0))
+                .child(body),
+        )
 }
 
 pub fn empty_state(message: impl Into<SharedString>, muted: Hsla) -> Div {
