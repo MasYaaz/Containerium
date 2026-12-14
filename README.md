@@ -27,7 +27,7 @@ git tag -a v0.0.1 -m "Containerium 0.0.1"
 git push origin v0.0.1
 ```
 
-The release workflow builds both platforms and publishes a GitHub Release with generated notes and checksums. Future release tags must match the `containerium-ui` Cargo package version.
+The release workflow builds both platforms and publishes a GitHub Release with generated notes and checksums when a matching version tag is pushed. It can also be run manually by selecting that tag. Future release tags must match the `containerium-ui` Cargo package version.
 
 The GPUI application is in `crates/containerium-ui`; shared settings and domain types are in `crates/containerium-core`; engine APIs are in `crates/containerium-engine`.
 
