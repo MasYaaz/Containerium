@@ -1,3 +1,4 @@
+use containerium_core::i18n::gettext;
 use gpui::App;
 use gpui::ParentElement;
 use gpui::Styled;
@@ -8,7 +9,6 @@ use gpui_component::WindowExt;
 use gpui_component::button::Button;
 use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
-use containerium_core::i18n::gettext;
 
 pub fn open_prune_confirm_dialog(
     title: String,

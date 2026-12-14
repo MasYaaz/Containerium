@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use containerium_core::i18n::gettext;
 use gpui::{App, IntoElement, ParentElement, SharedString, Styled, Window, px};
 use gpui_component::ActiveTheme;
 use gpui_component::IconName;
@@ -11,7 +12,6 @@ use gpui_component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenu, SidebarMenuItem, SidebarToggleButton,
 };
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
 
 use super::count_badge;
 

@@ -1,5 +1,5 @@
 use crate::state::ClientEntity;
-use crate::ui::components::toolbar_button;
+use crate::ui::components::{IconActionTone, icon_action_button};
 use containerium_core::i18n::gettext;
 use gpui::prelude::*;
 use gpui::{AnyElement, Entity, IntoElement};
@@ -12,11 +12,11 @@ pub(in crate::ui::pages) fn secondary_actions(
 ) -> AnyElement {
     h_flex()
         .child(
-            toolbar_button(
+            icon_action_button(
                 "generate-pod-yaml",
                 IconName::Code,
                 gettext("Kubernetes YAML"),
-                false,
+                IconActionTone::Quiet,
             )
             .on_click(move |_, _, cx| {
                 client.update(cx, |client, cx| {

@@ -12,7 +12,7 @@ pub mod terminal_view;
 
 pub use button::{
     IconActionTone, back_button, compact_icon_action_button, icon_action_button,
-    icon_toolbar_button, toolbar_button,
+    icon_toolbar_button,
 };
 pub use data_table::property_table;
 pub(crate) use detail_chrome::{DetailTab, detail_header, detail_page, detail_tabs};

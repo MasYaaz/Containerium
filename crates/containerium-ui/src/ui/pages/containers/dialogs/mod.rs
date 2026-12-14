@@ -1,7 +1,6 @@
 #![allow(unused_imports)]
 use std::collections::HashMap;
 
-use ashpd::desktop::file_chooser::OpenFileRequest;
 use containerium_core::i18n::gettext;
 use containerium_engine::dto;
 use containerium_engine::opts;

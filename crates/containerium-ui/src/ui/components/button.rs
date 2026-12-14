@@ -53,27 +53,6 @@ pub fn compact_icon_action_button(
     action_button(id, icon, label, tone, true)
 }
 
-pub fn toolbar_button(
-    id: impl Into<ElementId>,
-    icon: impl Into<Icon>,
-    label: impl Into<SharedString>,
-    selected: bool,
-) -> Button {
-    let label = label.into();
-    let button = Button::new(id)
-        .small()
-        .icon(icon.into())
-        .label(label.clone())
-        .tooltip(label.clone())
-        .accessibility_label(label);
-
-    if selected {
-        button.primary()
-    } else {
-        button.outline()
-    }
-}
-
 pub fn icon_toolbar_button(
     id: impl Into<ElementId>,
     icon: impl Into<Icon>,

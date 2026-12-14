@@ -11,6 +11,10 @@ use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::Flags as CellFlags;
 use alacritty_terminal::vte::ansi;
 use bytes::Bytes;
+use containerium_core::i18n::gettext;
+use containerium_core::rt::Promise;
+use containerium_engine::Engine;
+use containerium_engine::opts::ExecCreateOpts;
 use futures::AsyncWriteExt;
 use futures::StreamExt;
 use futures::future;
@@ -38,10 +42,6 @@ use gpui_component::button::ButtonVariants;
 use gpui_component::h_flex;
 use gpui_component::tag::Tag;
 use gpui_component::v_flex;
-use containerium_core::i18n::gettext;
-use containerium_core::rt::Promise;
-use containerium_engine::Engine;
-use containerium_engine::opts::ExecCreateOpts;
 
 #[derive(Debug)]
 enum ExecInput {

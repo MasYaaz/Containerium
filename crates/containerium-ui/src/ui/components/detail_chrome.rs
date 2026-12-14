@@ -50,8 +50,8 @@ pub fn detail_header(
     div()
         .w_full()
         .max_w(px(640.0))
-        .gap(px(8.0))
-        .p(px(10.0))
+        .gap(px(16.0))
+        .p(px(12.0))
         .rounded(px(10.0))
         .border_1()
         .border_color(border_color)
@@ -62,7 +62,7 @@ pub fn detail_header(
                 .flex_wrap()
                 .items_center()
                 .justify_between()
-                .gap(px(10.0))
+                .gap(px(20.0))
                 .child(
                     h_flex()
                         .min_w_0()
@@ -81,17 +81,7 @@ pub fn detail_header(
                                 .child(title),
                         ),
                 )
-                .when_some(controls, |header, controls| {
-                    header.child(
-                        div()
-                            .p(px(4.0))
-                            .rounded(px(10.0))
-                            .border_1()
-                            .border_color(border_color)
-                            .bg(surface)
-                            .child(controls),
-                    )
-                }),
+                .when_some(controls, |header, controls| header.child(controls)),
         )
         .child(
             h_flex()
@@ -99,7 +89,7 @@ pub fn detail_header(
                 .flex_wrap()
                 .items_center()
                 .justify_between()
-                .gap(px(8.0))
+                .gap(px(12.0))
                 .when_some(actions, |row, actions| row.child(actions))
                 .child(tabs),
         )

@@ -1,30 +1,135 @@
-# name: Create Source Release Draft
+name: Build desktop releases
 
-# on:
-#   workflow_dispatch:
+on:
+  push:
+    tags:
+      - "v*.*.*"
 
-# permissions:
-#   contents: write
+permissions:
+  contents: read
 
-# jobs:
-#   release:
-#     runs-on: ubuntu-latest
-#     steps:
-#       - uses: actions/checkout@v4
-#         with:
-#           ref: ${{ github.ref }}
-#       - name: Archive source
-#         env:
-#           TAG_NAME: ${{ github.ref_name }}
-#         run: |
-#           git archive --format=tar.gz --prefix="pods-${TAG_NAME}/" HEAD > "pods-${TAG_NAME}.tar.gz"
-#           sha256sum "pods-${TAG_NAME}.tar.gz" > "pods-${TAG_NAME}.tar.gz.sha256sum"
-#       - uses: softprops/action-gh-release@v2
-#         with:
-#           tag_name: ${{ github.ref_name }}
-#           draft: true
-#           prerelease: ${{ contains(github.ref_name, 'beta') }}
-#           generate_release_notes: true
-#           files: |
-#             pods-${{ github.ref_name }}.tar.gz
-#             pods-${{ github.ref_name }}.tar.gz.sha256sum
+jobs:
+  build-linux:
+    name: Build Linux x86_64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install GPUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libdbus-1-dev libfontconfig1-dev libfreetype-dev \
+            libssl-dev libvulkan-dev pkg-config \
+            libwayland-dev libx11-dev libx11-xcb-dev libxcb-randr0-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xkb-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev
+
+      - name: Check tag version matches workspace versions
+        shell: bash
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          for manifest in crates/containerium-core/Cargo.toml crates/containerium-engine/Cargo.toml crates/containerium-ui/Cargo.toml; do
+            package_version="$(sed -n '/^\[package\]/,/^\[/s/^version = "\([^"]*\)"/\1/p' "$manifest" | head -n 1)"
+            test "$tag_version" = "$package_version" || {
+              echo "Tag v$tag_version does not match $manifest version $package_version"
+              exit 1
+            }
+          done
+
+      - name: Build
+        run: cargo build --locked --release -p containerium-ui
+
+      - name: Package Linux archive
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          stage="dist/containerium-$version-linux-x86_64"
+          mkdir -p "$stage"
+          install -m 755 target/release/containerium "$stage/containerium"
+          cp COPYING README.md "$stage/"
+          archive="$stage.tar.gz"
+          tar -C dist -czf "$archive" "containerium-$version-linux-x86_64"
+          archive_name="$(basename "$archive")"
+          (cd dist && sha256sum "$archive_name" > "$archive_name.sha256")
+          rm -rf "$stage"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: containerium-linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  build-windows:
+    name: Build Windows x86_64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Check tag version matches workspace versions
+        shell: pwsh
+        run: |
+          $tagVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          $manifests = @(
+            "crates/containerium-core/Cargo.toml",
+            "crates/containerium-engine/Cargo.toml",
+            "crates/containerium-ui/Cargo.toml"
+          )
+          foreach ($manifest in $manifests) {
+            $versionLine = Select-String -Path $manifest -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+            $packageVersion = [regex]::Match($versionLine.Line, '^version = "([^"]+)"').Groups[1].Value
+            if ($tagVersion -ne $packageVersion) {
+              throw "Tag v$tagVersion does not match $manifest version $packageVersion"
+            }
+          }
+
+      - name: Build
+        run: cargo build --locked --release -p containerium-ui
+
+      - name: Package Windows archive
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $name = "containerium-$version-windows-x86_64"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item target/release/containerium.exe "$stage/containerium.exe"
+          Copy-Item COPYING, README.md $stage
+          $archive = "dist/$name.zip"
+          Compress-Archive -Path "$stage/*" -DestinationPath $archive -CompressionLevel Optimal
+          $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+          $checksum = "${archive}.sha256"
+          "$hash  $name.zip" | Set-Content $checksum
+          Remove-Item -Recurse -Force $stage
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: containerium-windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft-release:
+    name: Create draft GitHub Release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release draft with binaries and checksums
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*
