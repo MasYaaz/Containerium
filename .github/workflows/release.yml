@@ -66,8 +66,23 @@ jobs:
           install -Dm644 README.md "$deb_root/usr/share/doc/containerium/README.md"
           install -Dm644 packaging/containerium.desktop \
             "$deb_root/usr/share/applications/containerium.desktop"
-          deb_depends="$(dpkg-shlibdeps -O -e target/release/containerium \
+          deb_metadata="$(mktemp -d)"
+          mkdir -p "$deb_metadata/debian"
+          cat > "$deb_metadata/debian/control" <<'EOF'
+          Source: containerium
+          Section: utils
+          Priority: optional
+          Maintainer: Aflah Mahdi Yazdi
+          Package: containerium
+          Architecture: amd64
+          Depends: ${shlibs:Depends}
+          Description: Desktop application for managing containers
+           Manage Podman and Docker containers, pods, images, and volumes.
+          EOF
+          deb_depends="$(cd "$deb_metadata" && dpkg-shlibdeps -O \
+            -e "$GITHUB_WORKSPACE/target/release/containerium" \
             | sed -n 's/^shlibs:Depends=//p')"
+          rm -rf "$deb_metadata"
           test -n "$deb_depends"
           deb_depends="$deb_depends, libvulkan1"
           mkdir -p "$deb_root/DEBIAN"

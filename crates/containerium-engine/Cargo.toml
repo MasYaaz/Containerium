@@ -8,7 +8,7 @@ license = "GPL-3.0-or-later"
 [dependencies]
 anyhow = "1"
 async-stream = "0.3"
-bollard = { version = "0.21", features = ["ssh", "ssl"] }
+bollard = { version = "0.21", features = ["ssl"] }
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 futures = { version = "0.3", default-features = false, features = ["std"] }
@@ -22,3 +22,6 @@ smart-default = "0.7"
 tar = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["fs", "io-util", "rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["compat"] }
+
+[target.'cfg(unix)'.dependencies]
+bollard = { version = "0.21", features = ["ssh"] }
