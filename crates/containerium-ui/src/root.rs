@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use containerium_core::i18n::gettext;
-use containerium_core::settings::{AppSettings, AppWindowFrameMode};
+use containerium_core::settings::AppSettings;
 use containerium_engine::dto;
 use gpui::AnyElement;
 use gpui::App;
@@ -16,15 +16,12 @@ use gpui::SharedString;
 use gpui::Styled;
 use gpui::Subscription;
 use gpui::Window;
-use gpui::WindowDecorations;
 use gpui::div;
 use gpui::prelude::*;
 use gpui::px;
 use gpui_component::ActiveTheme;
 use gpui_component::IconName;
 use gpui_component::Root;
-use gpui_component::StyledExt;
-use gpui_component::TitleBar;
 use gpui_component::WindowExt;
 use gpui_component::h_flex;
 use gpui_component::input::InputEvent;
@@ -40,7 +37,6 @@ use crate::state::ConnectionManagerEvent;
 
 use crate::ui::components::DetailTab;
 use crate::ui::components::terminal_view::TerminalEntity;
-use crate::ui::components::traffic_light_controls;
 use crate::ui::pages;
 use crate::ui::pages::PanelTab;
 use crate::ui::pages::SelectedItem;
@@ -49,41 +45,9 @@ use crate::ui::pages::inspect::InspectTarget;
 use crate::ui::pages::inspect::InspectViewerEntity;
 use crate::ui::pages::welcome;
 
-fn containerium_titlebar(
-    sidebar_collapsed: bool,
-    on_toggle_sidebar: Option<std::rc::Rc<dyn Fn(&mut Window, &mut App)>>,
-) -> impl IntoElement {
-    let bar = h_flex()
-        .w_full()
-        .items_center()
-        .gap(px(10.0))
-        .child(traffic_light_controls())
-        .when_some(on_toggle_sidebar, |bar, on_toggle_sidebar| {
-            bar.child(
-                gpui_component::sidebar::SidebarToggleButton::new()
-                    .collapsed(sidebar_collapsed)
-                    .on_click(move |_, window, cx| on_toggle_sidebar(window, cx)),
-            )
-        })
-        .child(
-            div()
-                .flex_1()
-                .text_center()
-                .text_sm()
-                .font_semibold()
-                .child("Containerium"),
-        )
-        .child(div().w(px(94.0)));
-
-    TitleBar::new().window_controls(false).child(bar)
-}
-
 pub struct PodsApp {
     connection_manager: Entity<ConnectionManagerEntity>,
     settings: AppSettings,
-    window_frame_draft: AppWindowFrameMode,
-    window_start_maximized_draft: bool,
-    window_rounded_corners_draft: bool,
     active_tab: PanelTab,
     sidebar_collapsed: bool,
     selected_item: SelectedItem,
@@ -280,9 +244,6 @@ impl PodsApp {
         Self {
             connection_manager,
             settings: settings.clone(),
-            window_frame_draft: settings.window_frame_mode,
-            window_start_maximized_draft: settings.is_maximized,
-            window_rounded_corners_draft: settings.rounded_window_corners,
             active_tab: PanelTab::Containers,
             sidebar_collapsed: window.bounds().size.width < px(880.0),
             selected_item: SelectedItem::None,
@@ -664,8 +625,17 @@ impl PodsApp {
             ),
         ];
 
-        crate::ui::components::sidebar::sidebar(
+        let sidebar_view = cx.entity();
+        crate::ui::components::sidebar::sidebar_with_header(
             self.sidebar_collapsed,
+            cx.theme().border,
+            *cx.theme().tokens.sidebar,
+            move |_, cx| {
+                sidebar_view.update(cx, |app, cx| {
+                    app.sidebar_collapsed = !app.sidebar_collapsed;
+                    cx.notify();
+                });
+            },
             items,
             connection_items,
             footer_actions,
@@ -887,10 +857,7 @@ impl PodsApp {
             PanelTab::Info => pages::render_info_panel(client.clone(), cx).into_any_element(),
             PanelTab::Settings => {
                 let view = this_entity.clone();
-                let mut manager_settings = self.connection_manager.read(cx).settings().clone();
-                manager_settings.window_frame_mode = self.window_frame_draft;
-                manager_settings.is_maximized = self.window_start_maximized_draft;
-                manager_settings.rounded_window_corners = self.window_rounded_corners_draft;
+                let manager_settings = self.connection_manager.read(cx).settings().clone();
                 let toggle_view = this_entity.clone();
                 pages::render_settings_panel(
                     &manager_settings,
@@ -943,64 +910,12 @@ impl PodsApp {
                         }
                     },
                     {
-                        let maximized_view = this_entity.clone();
-                        move |maximized, cx| {
-                            maximized_view.update(cx, |app, cx| {
-                                app.window_start_maximized_draft = maximized;
-                                cx.notify();
-                            });
-                        }
-                    },
-                    {
-                        let frame_view = this_entity.clone();
-                        move |mode, cx| {
-                            frame_view.update(cx, |app, cx| {
-                                app.window_frame_draft = mode;
-                                cx.notify();
-                            });
-                        }
-                    },
-                    {
-                        let corners_view = this_entity.clone();
-                        move |rounded, cx| {
-                            corners_view.update(cx, |app, cx| {
-                                app.window_rounded_corners_draft = rounded;
-                                cx.notify();
-                            });
-                        }
-                    },
-                    {
-                        let apply_view = this_entity.clone();
-                        move |window, cx| {
-                            let rounded = apply_view.update(cx, |app, cx| {
-                                app.settings.window_frame_mode = app.window_frame_draft;
-                                app.settings.is_maximized = app.window_start_maximized_draft;
-                                app.settings.rounded_window_corners =
-                                    app.window_rounded_corners_draft;
-                                app.persist_settings(cx);
-                                window.push_notification(
-                                    Notification::success(gettext(
-                                        "Window settings saved. Corner rounding updates now; frame and startup options apply after restart.",
-                                    )),
-                                    cx,
-                                );
-                                cx.notify();
-                                app.window_rounded_corners_draft
-                            });
-                            crate::theme::set_window_rounding(rounded, cx);
-                        }
-                    },
-                    {
                         let theme_view = this_entity.clone();
                         move |mode, window, cx| {
                             theme_view.update(cx, |app, cx| {
                                 app.settings.theme_mode = mode;
                                 app.persist_settings(cx);
                                 crate::theme::apply(mode, Some(window), cx);
-                                crate::theme::set_window_rounding(
-                                    app.settings.rounded_window_corners,
-                                    cx,
-                                );
                                 cx.notify();
                             });
                         }
@@ -1158,109 +1073,32 @@ impl PodsApp {
 }
 
 impl Render for PodsApp {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let connected = self.connection_manager.read(cx).client().is_some();
         let body = self.render_body(cx).into_any_element();
         if !connected {
-            if matches!(
-                window.window_decorations(),
-                gpui::Decorations::Client { .. }
-            ) {
-                return v_flex()
-                    .size_full()
-                    .child(containerium_titlebar(false, None))
-                    .child(body)
-                    .into_any_element();
-            }
             return body;
         }
 
-        let sidebar_view = cx.entity();
-        let custom_frame = matches!(
-            window.window_decorations(),
-            gpui::Decorations::Client { .. }
-        );
-        let titlebar_sidebar_view = sidebar_view.clone();
-        let titlebar_sidebar_toggle: std::rc::Rc<dyn Fn(&mut Window, &mut App)> =
-            std::rc::Rc::new(move |_, cx| {
-                titlebar_sidebar_view.update(cx, |app, cx| {
-                    app.sidebar_collapsed = !app.sidebar_collapsed;
-                    cx.notify();
-                });
-            });
-        let custom_titlebar =
-            containerium_titlebar(self.sidebar_collapsed, Some(titlebar_sidebar_toggle));
         let shell = v_flex()
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .when(!custom_frame, |shell| {
-                shell.child(
-                    h_flex()
-                        .w_full()
-                        .h(px(40.0))
-                        .flex_shrink_0()
-                        .child(crate::ui::components::sidebar::sidebar_header(
-                            self.sidebar_collapsed,
-                            cx.theme().border,
-                            *cx.theme().tokens.sidebar,
-                            move |_, cx| {
-                                sidebar_view.update(cx, |app, cx| {
-                                    app.sidebar_collapsed = !app.sidebar_collapsed;
-                                    cx.notify();
-                                });
-                            },
-                        ))
-                        .child(
-                            h_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .h_full()
-                                .items_center()
-                                .justify_center()
-                                .border_b_1()
-                                .border_color(cx.theme().border)
-                                .child(div().text_sm().font_semibold().child("Containerium")),
-                        ),
-                )
-            })
             .child(div().flex_1().min_h_0().size_full().child(body));
 
-        if custom_frame {
-            v_flex()
-                .size_full()
-                .child(custom_titlebar)
-                .child(shell)
-                .into_any_element()
-        } else {
-            shell.into_any_element()
-        }
+        shell.into_any_element()
     }
 }
 
 pub fn open_main_window(settings: AppSettings, cx: &mut App) {
     let bounds = gpui::Bounds::centered(None, gpui::size(px(900.0), px(600.0)), cx);
-    let window_bounds = if settings.is_maximized {
-        gpui::WindowBounds::Maximized(bounds)
-    } else {
-        gpui::WindowBounds::Windowed(bounds)
-    };
-    let window_decorations = if cfg!(target_os = "linux") {
-        Some(match settings.window_frame_mode {
-            AppWindowFrameMode::System => WindowDecorations::Server,
-            AppWindowFrameMode::Containerium => WindowDecorations::Client,
-        })
-    } else {
-        None
-    };
-
     let window_options = gpui::WindowOptions {
-        window_bounds: Some(window_bounds),
+        window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
         window_min_size: Some(gpui::size(px(720.0), px(480.0))),
-        window_decorations,
-        titlebar: Some(TitleBar::title_bar_options()),
-        app_owns_titlebar_drag: settings.window_frame_mode == AppWindowFrameMode::Containerium
-            && cfg!(target_os = "linux"),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some("Containerium".into()),
+            ..Default::default()
+        }),
         app_id: Some("io.github.masyaaz.Containerium".to_owned()),
         icon: Some(Arc::new(
             image::load_from_memory(include_bytes!("../../../data/icons/containerium.png"))

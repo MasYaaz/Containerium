@@ -36,11 +36,46 @@ pub fn render_image_search_panel(
                 v_flex()
                     .w_full()
                     .max_w(px(960.0))
-                    .gap(px(3.0))
+                    .gap(px(10.0))
                     .child(page_title(gettext("Search Images")))
                     .child(div().text_xs().text_color(muted).child(gettext(
                         "Search Docker Hub and the registries configured in Settings",
-                    ))),
+                    )))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(Input::new(search_input).small()),
+                            )
+                            .child(
+                                Button::new("search-registry-images")
+                                    .primary()
+                                    .small()
+                                    .icon(IconName::Search)
+                                    .label(if searching {
+                                        gettext("Searching…")
+                                    } else {
+                                        gettext("Search")
+                                    })
+                                    .disabled(searching || query.is_empty())
+                                    .on_click(move |_, _, cx| {
+                                        if !query.is_empty() {
+                                            search_client.update(cx, |client, cx| {
+                                                client.search_images(
+                                                    query.clone(),
+                                                    registries.clone(),
+                                                    cx,
+                                                )
+                                            });
+                                        }
+                                    }),
+                            ),
+                    ),
             ),
         )
         .child(
@@ -58,42 +93,6 @@ pub fn render_image_search_panel(
                             .max_w(px(960.0))
                             .min_w_0()
                             .pb(px(16.0))
-                            .gap(px(12.0))
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .min_w_0()
-                                    .gap(px(8.0))
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .child(Input::new(search_input).small()),
-                                    )
-                                    .child(
-                                        Button::new("search-registry-images")
-                                            .primary()
-                                            .small()
-                                            .icon(IconName::Search)
-                                            .label(if searching {
-                                                gettext("Searching…")
-                                            } else {
-                                                gettext("Search")
-                                            })
-                                            .disabled(searching || query.is_empty())
-                                            .on_click(move |_, _, cx| {
-                                                if !query.is_empty() {
-                                                    search_client.update(cx, |client, cx| {
-                                                        client.search_images(
-                                                            query.clone(),
-                                                            registries.clone(),
-                                                            cx,
-                                                        )
-                                                    });
-                                                }
-                                            }),
-                                    ),
-                            )
                             .child(if searching {
                                 v_flex()
                                     .w_full()

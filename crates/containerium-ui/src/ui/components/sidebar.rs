@@ -200,12 +200,44 @@ pub fn sidebar(
         h_flex().w_full().gap(px(6.0)).children(footer_buttons)
     };
 
-    Sidebar::new("containerium-sidebar")
+    let sidebar = Sidebar::new("containerium-sidebar")
         .collapsible(SidebarCollapsible::Icon)
         .collapsed(collapsed)
-        .child(SidebarGroup::new(gettext("Resources")).child(resources))
-        .child(SidebarGroup::new(gettext("Connections")).child(connections))
-        .footer(footer)
+        .child(SidebarGroup::new(gettext("Resources")).child(resources));
+    let sidebar = if collapsed {
+        sidebar
+    } else {
+        sidebar.child(SidebarGroup::new(gettext("Connections")).child(connections))
+    };
+    sidebar.footer(footer)
+}
+
+pub fn sidebar_with_header(
+    collapsed: bool,
+    border_color: gpui::Hsla,
+    background: gpui::Hsla,
+    on_toggle: impl Fn(&mut Window, &mut App) + 'static,
+    resources: Vec<SidebarItem>,
+    connections: Vec<SidebarConnection>,
+    footer_actions: Vec<SidebarFooterAction>,
+) -> impl IntoElement {
+    let width = if collapsed { px(48.0) } else { px(255.0) };
+    v_flex()
+        .w(width)
+        .h_full()
+        .flex_shrink_0()
+        .child(sidebar_header(
+            collapsed,
+            border_color,
+            background,
+            on_toggle,
+        ))
+        .child(v_flex().flex_1().min_h_0().w_full().child(sidebar(
+            collapsed,
+            resources,
+            connections,
+            footer_actions,
+        )))
 }
 
 pub fn sidebar_header(
@@ -217,7 +249,7 @@ pub fn sidebar_header(
     let width = if collapsed { px(48.0) } else { px(255.0) };
     h_flex()
         .w(width)
-        .h_full()
+        .h(px(40.0))
         .flex_shrink_0()
         .items_center()
         .px(px(12.0))

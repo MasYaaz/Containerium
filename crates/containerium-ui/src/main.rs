@@ -55,7 +55,6 @@ fn main() {
             gpui_component::set_locale(&locale);
 
             theme::initialize(settings.theme_mode, cx);
-            theme::set_window_rounding(settings.rounded_window_corners, cx);
 
             root::open_main_window(settings, cx);
         });

@@ -62,14 +62,6 @@ pub enum AppThemeMode {
     System,
 }
 
-#[derive(Debug, Default, Copy, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AppWindowFrameMode {
-    System,
-    #[default]
-    Containerium,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ContainersPanelSettings {
@@ -164,9 +156,6 @@ impl Default for PanelSettings {
 #[serde(default)]
 pub struct AppSettings {
     pub theme_mode: AppThemeMode,
-    pub window_frame_mode: AppWindowFrameMode,
-    pub rounded_window_corners: bool,
-    pub is_maximized: bool,
     pub last_used_connection: String,
     pub last_used_view: String,
     pub last_used_container_file_path: String,
@@ -182,9 +171,6 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             theme_mode: AppThemeMode::System,
-            window_frame_mode: AppWindowFrameMode::Containerium,
-            rounded_window_corners: true,
-            is_maximized: false,
             last_used_connection: String::new(),
             last_used_view: String::new(),
             last_used_container_file_path: String::new(),

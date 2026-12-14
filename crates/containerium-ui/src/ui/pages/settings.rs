@@ -6,10 +6,6 @@ pub fn render_settings_panel(
     on_save: impl Fn(&mut App) + 'static,
     on_toggle: impl Fn(&'static str, bool, &mut App) + 'static,
     on_refresh_interval: impl Fn(u64, &mut App) + 'static,
-    on_start_maximized: impl Fn(bool, &mut App) + 'static,
-    on_window_frame: impl Fn(containerium_core::settings::AppWindowFrameMode, &mut App) + 'static,
-    on_rounded_corners: impl Fn(bool, &mut App) + 'static,
-    on_apply_window: impl Fn(&mut gpui::Window, &mut App) + 'static,
     on_theme: impl Fn(containerium_core::settings::AppThemeMode, &mut gpui::Window, &mut App) + 'static,
     cx: &App,
 ) -> impl IntoElement {
@@ -17,10 +13,6 @@ pub fn render_settings_panel(
     let muted = cx.theme().muted_foreground;
     let on_toggle = std::rc::Rc::new(on_toggle);
     let on_refresh_interval = std::rc::Rc::new(on_refresh_interval);
-    let on_start_maximized = std::rc::Rc::new(on_start_maximized);
-    let on_window_frame = std::rc::Rc::new(on_window_frame);
-    let on_rounded_corners = std::rc::Rc::new(on_rounded_corners);
-    let on_apply_window = std::rc::Rc::new(on_apply_window);
     let on_theme = std::rc::Rc::new(on_theme);
 
     page_shell()
@@ -264,111 +256,6 @@ pub fn render_settings_panel(
                                                 })
                                         }))
                                 })
-                        )
-                        .child(
-                            v_flex()
-                                .w_full()
-                                .min_w_0()
-                                .gap(px(10.0))
-                                .p(px(16.0))
-                                .rounded(px(10.0))
-                                .border_1()
-                                .border_color(border)
-                                .child(
-                                    div()
-                                        .font_semibold()
-                                        .text_sm()
-                                        .child(gettext("Window")),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .whitespace_normal()
-                                        .child(if cfg!(target_os = "linux") {
-                                            gettext("Choose the system frame or macOS-style traffic light controls. Apply changes and restart Containerium to use them.")
-                                        } else {
-                                            gettext("The operating system controls the window frame on this platform. You can still choose whether Containerium starts maximized.")
-                                        }),
-                                )
-                                .child({
-                                    let on_start_maximized = on_start_maximized.clone();
-                                    Checkbox::new("settings-window-start-maximized")
-                                        .label(gettext("Open maximized at launch"))
-                                        .checked(settings.is_maximized)
-                                        .on_change(move |value, _, cx| {
-                                            on_start_maximized(*value, cx)
-                                        })
-                                })
-                                .child({
-                                    let on_rounded_corners = on_rounded_corners.clone();
-                                    Checkbox::new("settings-rounded-window-corners")
-                                        .label(gettext("Round window corners"))
-                                        .checked(settings.rounded_window_corners)
-                                        .on_change(move |value, _, cx| {
-                                            on_rounded_corners(*value, cx)
-                                        })
-                                })
-                                .when(cfg!(target_os = "linux"), |section| {
-                                    let mode = settings.window_frame_mode;
-                                    let on_window_frame = on_window_frame.clone();
-                                    section.child(
-                                        h_flex()
-                                            .flex_wrap()
-                                            .gap(px(8.0))
-                                            .child(
-                                                Button::new("settings-window-frame-system")
-                                                    .outline()
-                                                    .small()
-                                                    .when(
-                                                        mode == containerium_core::settings::AppWindowFrameMode::System,
-                                                        |button| button.primary(),
-                                                    )
-                                                    .label(gettext("System frame"))
-                                                    .on_click({
-                                                        let on_window_frame = on_window_frame.clone();
-                                                        move |_, _, cx| {
-                                                            on_window_frame(
-                                                                containerium_core::settings::AppWindowFrameMode::System,
-                                                                cx,
-                                                            )
-                                                        }
-                                                    }),
-                                            )
-                                            .child(
-                                                Button::new("settings-window-frame-containerium")
-                                                    .outline()
-                                                    .small()
-                                                    .when(
-                                                        mode == containerium_core::settings::AppWindowFrameMode::Containerium,
-                                                        |button| button.primary(),
-                                                    )
-                                                    .label(gettext("macOS-style traffic lights"))
-                                                    .on_click(move |_, _, cx| {
-                                                        on_window_frame(
-                                                            containerium_core::settings::AppWindowFrameMode::Containerium,
-                                                            cx,
-                                                        )
-                                                    }),
-                                            ),
-                                    )
-                                })
-                                .child(
-                                    h_flex()
-                                        .w_full()
-                                        .justify_end()
-                                        .child(
-                                            Button::new("settings-apply-window")
-                                                .primary()
-                                                .small()
-                                                .icon(IconName::Check)
-                                                .label(gettext("Apply"))
-                                                .on_click({
-                                                    let on_apply_window = on_apply_window.clone();
-                                                    move |_, window, cx| on_apply_window(window, cx)
-                                                }),
-                                        ),
-                                )
                         )
                 ),
         )

@@ -1023,7 +1023,7 @@ dependencies = [
 
 [[package]]
 name = "containerium-core"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "containerium-engine",
@@ -1040,7 +1040,7 @@ dependencies = [
 
 [[package]]
 name = "containerium-engine"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "containerium-ui"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
