@@ -293,12 +293,11 @@ impl IntoElement for ContainerActionButtons {
     }
 }
 
-/// Callback dialog untuk aksi sekunder container (rename/commit/copy).
+/// Callback dialog untuk aksi sekunder container (rename/commit).
 #[derive(Clone, Copy)]
 pub struct ContainerActionDialogs {
     pub rename: fn(Entity<ClientEntity>, String, String, &mut Window, &mut App),
     pub commit: fn(Entity<ClientEntity>, String, &mut Window, &mut App),
-    pub copy: fn(Entity<ClientEntity>, String, bool, &mut Window, &mut App),
 }
 
 /// Tombol aksi header detail container yang dikelompokkan:
@@ -419,10 +418,6 @@ pub fn container_detail_actions(
             let rename_name = menu_name.clone();
             let c_commit = menu_client.clone();
             let commit_id = menu_id.clone();
-            let c_copy_in = menu_client.clone();
-            let copy_in_id = menu_id.clone();
-            let c_copy_out = menu_client.clone();
-            let copy_out_id = menu_id.clone();
             let c_health = menu_client.clone();
             let health_id = menu_id.clone();
             let mut menu = menu
@@ -444,26 +439,6 @@ pub fn container_detail_actions(
                         .icon(IconName::GitCommitHorizontal)
                         .on_click(move |_, window, cx| {
                             (dialogs.commit)(c_commit.clone(), commit_id.clone(), window, cx)
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new(SharedString::from(gettext("Copy In")))
-                        .icon(IconName::ArrowDownToLine)
-                        .on_click(move |_, window, cx| {
-                            (dialogs.copy)(c_copy_in.clone(), copy_in_id.clone(), true, window, cx)
-                        }),
-                )
-                .item(
-                    PopupMenuItem::new(SharedString::from(gettext("Copy Out")))
-                        .icon(IconName::ArrowUpFromLine)
-                        .on_click(move |_, window, cx| {
-                            (dialogs.copy)(
-                                c_copy_out.clone(),
-                                copy_out_id.clone(),
-                                false,
-                                window,
-                                cx,
-                            )
                         }),
                 );
             if manual_health_check && has_healthcheck {

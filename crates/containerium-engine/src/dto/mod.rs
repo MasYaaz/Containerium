@@ -57,6 +57,7 @@ pub use prune_report::PruneReport;
 pub use top::Top;
 pub use top::TopProcess;
 pub use volume::Volume;
+pub use volume::VolumeEntry;
 
 pub(crate) fn parse_iso8601_unix(s: &str) -> Option<i64> {
     chrono::DateTime::parse_from_rfc3339(s)

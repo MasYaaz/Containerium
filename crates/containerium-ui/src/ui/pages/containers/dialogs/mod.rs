@@ -33,5 +33,5 @@ mod rename_container;
 pub use rename_container::open_rename_container_dialog;
 mod commit_container;
 pub use commit_container::open_commit_container_dialog;
-mod container_copy;
-pub use container_copy::open_container_copy_dialog;
+mod volume_browser;
+pub use volume_browser::open_volume_browser_dialog;

@@ -556,46 +556,33 @@ impl ClientEntity {
         );
     }
 
-    pub fn copy_from_container(
+    /// Downloads a container file or directory to a local path as a zip
+    /// archive (the tar stream from the engine is converted internally).
+    pub fn download_file_from_container(
         &mut self,
         id: String,
-        source: String,
-        destination: String,
+        container_path: String,
+        local_path: String,
+        is_dir: bool,
         cx: &mut Context<Self>,
     ) {
         self.run_action(
-            format!("Copy {source} from container"),
+            format!("Download {container_path} from container"),
             cx,
             move |engine| async move {
-                let container = engine.containers().get(id);
-                let mut stream = container.copy_from(source);
-                let mut contents = Vec::new();
-                while let Some(chunk) = stream.next().await {
-                    contents.extend_from_slice(&chunk?);
-                }
-                tokio::fs::write(destination, contents).await?;
-                Ok(())
-            },
-        );
-    }
-
-    pub fn copy_to_container(
-        &mut self,
-        id: String,
-        source: String,
-        destination: String,
-        cx: &mut Context<Self>,
-    ) {
-        self.run_action(
-            format!("Copy {source} to container"),
-            cx,
-            move |engine| async move {
-                let contents = tokio::fs::read(source).await?;
-                engine
+                let name = container_path
+                    .trim_end_matches('/')
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or("download")
+                    .to_owned();
+                let contents = engine
                     .containers()
                     .get(id)
-                    .copy_to(destination, contents)
-                    .await
+                    .copy_zip_from(container_path, &name, is_dir)
+                    .await?;
+                tokio::fs::write(local_path, contents).await?;
+                Ok(())
             },
         );
     }

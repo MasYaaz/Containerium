@@ -52,4 +52,19 @@ impl Exec {
                 .map(Into::into),
         }
     }
+
+    pub async fn exit_code(&self) -> anyhow::Result<Option<i64>> {
+        match self {
+            Self::Docker { docker, id } => docker
+                .inspect_exec(id)
+                .await
+                .map_err(anyhow::Error::from)
+                .map(|response| response.exit_code),
+            Self::Podman(exec) => exec
+                .inspect()
+                .await
+                .map_err(anyhow::Error::from)
+                .map(|response| response.get("ExitCode").and_then(|code| code.as_i64())),
+        }
+    }
 }

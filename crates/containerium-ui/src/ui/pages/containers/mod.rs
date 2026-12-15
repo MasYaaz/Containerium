@@ -62,7 +62,6 @@ fn action_dialogs() -> ContainerActionDialogs {
     ContainerActionDialogs {
         rename: container_dialogs::open_rename_container_dialog,
         commit: container_dialogs::open_commit_container_dialog,
-        copy: container_dialogs::open_container_copy_dialog,
     }
 }
 
@@ -777,6 +776,7 @@ fn format_duration_ms(milliseconds: i64) -> String {
 }
 
 fn overview(
+    client: Entity<ClientEntity>,
     client_ref: &ClientEntity,
     id: &str,
     stats: Option<&dto::ContainerStats>,
@@ -921,21 +921,69 @@ fn overview(
             .border_1()
             .border_color(border_color)
             .child(div().font_semibold().text_sm().child(gettext("Volumes")));
-        for mount in &c.mounts.volumes {
+        for (ix, mount) in c.mounts.volumes.iter().enumerate() {
+            let container_id = c.id.clone();
+            let volume_name = mount.name.clone();
+            let destination = mount.params.destination.clone();
+            let running = status == ContainerStatus::Running;
+            let dialog_client = client.clone();
+            let action = icon_action_button(
+                ("browse-volume", ix),
+                IconName::FolderOpen,
+                gettext("Browse volume contents"),
+                IconActionTone::Quiet,
+            )
+            .on_click(move |_, window, cx| {
+                container_dialogs::open_volume_browser_dialog(
+                    dialog_client.clone(),
+                    container_id.clone(),
+                    volume_name.clone(),
+                    destination.clone(),
+                    running,
+                    window,
+                    cx,
+                );
+            })
+            .into_any_element();
             section = section.child(mount_row(
                 mount.name.clone(),
                 mount.params.destination.clone(),
                 mount.params.rw,
                 muted_fg,
+                Some(action),
             ));
         }
-        for mount in &c.mounts.binds {
+        for (ix, mount) in c.mounts.binds.iter().enumerate() {
             let params = mount.params();
+            let container_id = c.id.clone();
+            let bind_source = params.source.clone();
+            let destination = params.destination.clone();
+            let running = status == ContainerStatus::Running;
+            let dialog_client = client.clone();
+            let action = icon_action_button(
+                ("browse-bind", ix),
+                IconName::FolderOpen,
+                gettext("Browse volume contents"),
+                IconActionTone::Quiet,
+            )
+            .on_click(move |_, window, cx| {
+                container_dialogs::open_volume_browser_dialog(
+                    dialog_client.clone(),
+                    container_id.clone(),
+                    bind_source.clone(),
+                    destination.clone(),
+                    running,
+                    window,
+                    cx,
+                );
+            })
+            .into_any_element();
             section = section.child(mount_row(
                 params.source.clone(),
                 params.destination.clone(),
                 params.rw,
                 muted_fg,
+                Some(action),
             ));
         }
         overview = overview.child(section);
@@ -1002,7 +1050,13 @@ fn port_open_button(ix: usize, host_port: u16) -> Button {
     .on_click(move |_, _, cx| cx.open_url(&url))
 }
 
-fn mount_row(name: String, destination: String, rw: bool, muted_fg: Hsla) -> impl IntoElement {
+fn mount_row(
+    name: String,
+    destination: String,
+    rw: bool,
+    muted_fg: Hsla,
+    action: Option<AnyElement>,
+) -> impl IntoElement {
     h_flex()
         .justify_between()
         .gap(px(12.0))
@@ -1014,11 +1068,17 @@ fn mount_row(name: String, destination: String, rw: bool, muted_fg: Hsla) -> imp
                 .child(div().font_medium().child(name))
                 .child(div().text_color(muted_fg).child(destination)),
         )
-        .child(div().text_color(muted_fg).child(if rw {
-            gettext("Read/write")
-        } else {
-            gettext("Read only")
-        }))
+        .child(
+            h_flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(div().text_color(muted_fg).child(if rw {
+                    gettext("Read/write")
+                } else {
+                    gettext("Read only")
+                }))
+                .when_some(action, |row, action| row.child(action)),
+        )
 }
 
 fn resource_stats_section(
@@ -1357,6 +1417,7 @@ pub(crate) fn render_detail(
     let header = detail_header(title, Some(controls), tabs, on_back);
     let body = match active_tab {
         DetailTab::Overview => overview(
+            client.clone(),
             client_ref,
             id,
             stats,

@@ -33,3 +33,10 @@ impl From<podman_api::models::Volume> for Volume {
         }
     }
 }
+
+#[derive(Clone, Debug)]
+pub struct VolumeEntry {
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+}

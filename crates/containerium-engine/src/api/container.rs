@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use anyhow::Context;
 use bytes::Bytes;
 use futures::StreamExt;
 use futures::TryStreamExt;
@@ -84,6 +85,74 @@ impl Container {
         }
     }
 
+    /// Uploads a single file into the container directory `dir`. The engine
+    /// archive endpoints expect a tar stream, so the bytes are packed into a
+    /// one-entry archive named `name` automatically.
+    pub async fn copy_file_to(
+        &self,
+        dir: String,
+        name: String,
+        contents: Vec<u8>,
+    ) -> anyhow::Result<()> {
+        let archive = crate::archive::pack_file(&name, &contents)?;
+        self.copy_to(dir, archive).await
+    }
+
+    /// Uploads a prebuilt tar archive into the container directory `dir`.
+    /// Files keep the paths they have inside the archive.
+    pub async fn copy_archive_to(&self, dir: String, archive: Vec<u8>) -> anyhow::Result<()> {
+        self.copy_to(dir, archive).await
+    }
+
+    /// Uploads a local `.zip` archive into the container directory `dir` as
+    /// a folder named `name`, converting it to tar internally.
+    pub async fn copy_zip_to(&self, dir: String, name: String, zip: Vec<u8>) -> anyhow::Result<()> {
+        let archive = crate::archive::tar_from_zip(&zip, &name)?;
+        self.copy_to(dir, archive).await
+    }
+
+    /// Uploads a local directory into the container directory `dir` as a
+    /// folder named `name`, packing it into a tar archive internally.
+    pub async fn copy_dir_to(
+        &self,
+        dir: String,
+        name: String,
+        source: std::path::PathBuf,
+    ) -> anyhow::Result<()> {
+        let archive = tokio::task::spawn_blocking(move || crate::archive::pack_dir(&name, &source))
+            .await
+            .context("packing directory")??;
+        self.copy_to(dir, archive).await
+    }
+
+    /// Downloads the file at `path` and returns its bytes, unpacking the tar
+    /// archive returned by the engine instead of exposing it to the caller.
+    pub async fn copy_file_from(&self, path: String) -> anyhow::Result<(String, Vec<u8>)> {
+        let mut stream = self.copy_from(path);
+        let mut archive = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            archive.extend_from_slice(&chunk?);
+        }
+        crate::archive::unpack_file(&archive)
+    }
+
+    /// Downloads `path` (either a file or a directory) as a zip archive,
+    /// converting the engine's tar stream internally so callers can write
+    /// the result directly to a local `.zip` file.
+    pub async fn copy_zip_from(
+        &self,
+        path: String,
+        name: &str,
+        is_dir: bool,
+    ) -> anyhow::Result<Vec<u8>> {
+        let mut stream = self.copy_from(path);
+        let mut archive = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            archive.extend_from_slice(&chunk?);
+        }
+        crate::archive::zip_from_tar(&archive, name, is_dir)
+    }
+
     pub async fn create_exec(
         &self,
         opts: crate::opts::ExecCreateOpts,
@@ -104,6 +173,97 @@ impl Container {
                 .map_err(anyhow::Error::from)
                 .map(crate::api::Exec::Podman),
         }
+    }
+
+    async fn exec_output(
+        &self,
+        command: Vec<String>,
+    ) -> anyhow::Result<(String, String, Option<i64>)> {
+        let exec = self
+            .create_exec(crate::opts::ExecCreateOpts {
+                attach_stderr: Some(true),
+                attach_stdout: Some(true),
+                attach_stdin: Some(false),
+                tty: Some(false),
+                command,
+            })
+            .await?;
+
+        let (mut reader, _writer) = exec
+            .start(false)
+            .await?
+            .into_attached()
+            .ok_or_else(|| anyhow::anyhow!("exec output is not attached"))?
+            .split();
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        while let Some(chunk) = reader.next().await {
+            match chunk? {
+                crate::conn::TtyChunk::StdOut(bytes) => stdout.extend_from_slice(&bytes),
+                crate::conn::TtyChunk::StdErr(bytes) => stderr.extend_from_slice(&bytes),
+                crate::conn::TtyChunk::StdIn(_) => {}
+            }
+        }
+
+        let exit_code = exec.exit_code().await.ok().flatten();
+        Ok((
+            String::from_utf8_lossy(&stdout).into_owned(),
+            String::from_utf8_lossy(&stderr).into_owned(),
+            exit_code,
+        ))
+    }
+
+    pub async fn list_directory(&self, dir: &str) -> anyhow::Result<Vec<crate::dto::VolumeEntry>> {
+        let (stdout, stderr, exit_code) = self
+            .exec_output(vec![
+                "sh".to_owned(),
+                "-c".to_owned(),
+                DIRECTORY_LISTING_SCRIPT.to_owned(),
+                "sh".to_owned(),
+                dir.to_owned(),
+            ])
+            .await?;
+
+        if exit_code.is_some_and(|code| code != 0) {
+            let message = stderr.trim();
+            anyhow::bail!(
+                "cannot list {dir}: {}",
+                if message.is_empty() {
+                    "unknown error"
+                } else {
+                    message
+                }
+            );
+        }
+
+        Ok(parse_directory_listing(&stdout))
+    }
+
+    /// Removes a file or directory (recursively) inside the container.
+    pub async fn delete_path(&self, path: &str) -> anyhow::Result<()> {
+        let (_, stderr, exit_code) = self
+            .exec_output(vec![
+                "sh".to_owned(),
+                "-c".to_owned(),
+                DELETE_PATH_SCRIPT.to_owned(),
+                "sh".to_owned(),
+                path.to_owned(),
+            ])
+            .await?;
+
+        if exit_code.is_some_and(|code| code != 0) {
+            let message = stderr.trim();
+            anyhow::bail!(
+                "cannot delete {path}: {}",
+                if message.is_empty() {
+                    "unknown error"
+                } else {
+                    message
+                }
+            );
+        }
+        Ok(())
     }
 
     pub async fn generate_kube_yaml(&self, service: bool) -> anyhow::Result<String> {
@@ -350,5 +510,75 @@ impl Container {
                 .map_err(anyhow::Error::from),
             Self::Podman(container) => container.unpause().await.map_err(anyhow::Error::from),
         }
+    }
+}
+
+/// Lists the immediate children of a directory inside the container.
+/// Each entry is printed as `type\tsize\tname` so the format stays
+/// independent of `ls` locale and column settings.
+const DIRECTORY_LISTING_SCRIPT: &str = r#"dir="$1"
+if [ ! -d "$dir" ]; then
+  printf '%s\n' "$dir" >&2
+  exit 2
+fi
+cd -- "$dir" || exit 2
+for f in * .[!.]* ..?*; do
+  [ -e "$f" ] || [ -L "$f" ] || continue
+  if [ -d "$f" ]; then
+    kind=d
+    size=0
+  else
+    kind=f
+    size=$(stat -c %s "./$f" 2>/dev/null || wc -c < "./$f" 2>/dev/null || echo 0)
+    size=$(printf '%s' "$size" | tr -d '[:space:]')
+    case "$size" in ''|*[!0-9]*) size=0;; esac
+  fi
+  printf '%s\t%s\t%s\n' "$kind" "$size" "$f"
+done
+"#;
+
+const DELETE_PATH_SCRIPT: &str = r#"path="$1"
+if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+  printf '%s: no such file or directory\n' "$path" >&2
+  exit 2
+fi
+rm -rf -- "$path"
+"#;
+
+fn parse_directory_listing(output: &str) -> Vec<crate::dto::VolumeEntry> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let kind = parts.next()?;
+            let size = parts.next()?;
+            let name = parts.next()?;
+            Some(crate::dto::VolumeEntry {
+                name: name.to_owned(),
+                is_dir: kind == "d",
+                size: size.parse().unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_directory_listing_handles_files_and_folders() {
+        let entries = parse_directory_listing("d\t0\tsub dir\nf\t42\tfile.txt\nf\t0\thidden\n");
+        assert_eq!(entries.len(), 3);
+        assert!(entries[0].is_dir);
+        assert_eq!(entries[0].name, "sub dir");
+        assert!(!entries[1].is_dir);
+        assert_eq!(entries[1].size, 42);
+        assert_eq!(entries[2].name, "hidden");
+    }
+
+    #[test]
+    fn parse_directory_listing_skips_malformed_lines() {
+        assert!(parse_directory_listing("garbage without tabs").is_empty());
     }
 }
