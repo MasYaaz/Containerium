@@ -61,6 +61,7 @@ impl RenderOnce for PropertyTable {
                                 div()
                                     .flex_1()
                                     .min_w_0()
+                                    .items_start()
                                     .px(px(10.0))
                                     .py(px(7.0))
                                     .text_sm()

@@ -23,7 +23,9 @@ pub fn render_activity_log_panel(client: Entity<ClientEntity>, cx: &App) -> impl
                 })
         });
     let body = if actions.is_empty() {
-        empty_state(gettext("No recent actions"), muted_fg).into_any_element()
+        empty_state(gettext("No recent actions"), muted_fg)
+            .size_full()
+            .into_any_element()
     } else {
         v_flex()
             .gap(px(8.0))

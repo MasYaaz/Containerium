@@ -1,8 +1,4 @@
-use std::collections::HashMap;
-
 use containerium_core::domain::ActionState;
-use containerium_core::domain::ContainerStatus;
-use containerium_core::domain::PodStatus;
 use containerium_core::i18n::gettext;
 use containerium_engine::dto;
 use containerium_engine::opts;
@@ -11,7 +7,6 @@ use gpui::ClipboardItem;
 use gpui::Entity;
 use gpui::IntoElement;
 use gpui::ParentElement;
-use gpui::Render;
 use gpui::SharedString;
 use gpui::StatefulInteractiveElement;
 use gpui::Styled;
@@ -29,19 +24,14 @@ use gpui_component::checkbox::Checkbox;
 use gpui_component::h_flex;
 use gpui_component::input::Input;
 use gpui_component::input::InputState;
-use gpui_component::progress::Progress;
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::spinner::Spinner;
 use gpui_component::tag::Tag;
 use gpui_component::v_flex;
-use gpui_component::v_virtual_list;
 
-use crate::state::{ClientEntity, ResourceAction};
+use crate::state::ClientEntity;
 
-use super::components::{
-    IconActionTone, compact_icon_action_button, empty_state, page_shell, page_title,
-    resource_actions, resource_row, resource_summary, scrollable_page, status_transition,
-};
+use super::components::{empty_state, page_shell, page_title, scrollable_page};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelTab {
@@ -62,51 +52,6 @@ pub enum SelectedItem {
     Pod(String),
     Image(String),
     Volume(String),
-}
-
-fn pending_action_label(action: ResourceAction) -> SharedString {
-    gettext(match action {
-        ResourceAction::Start => "Starting",
-        ResourceAction::Stop => "Stopping",
-        ResourceAction::Restart => "Restarting",
-        ResourceAction::Pause => "Pausing",
-        ResourceAction::Resume => "Resuming",
-    })
-    .into()
-}
-
-fn pending_action_button(id: impl Into<gpui::ElementId>, action: ResourceAction) -> Button {
-    let label = pending_action_label(action);
-    Button::new(id)
-        .ghost()
-        .xsmall()
-        .disabled(true)
-        .child(Spinner::new().xsmall())
-        .tooltip(label.clone())
-        .accessibility_label(label)
-}
-
-fn pending_resource_state(action: ResourceAction) -> impl IntoElement {
-    h_flex()
-        .items_center()
-        .justify_center()
-        .gap(px(8.0))
-        .text_sm()
-        .child(Spinner::new().xsmall())
-        .child(pending_action_label(action))
-}
-
-fn pending_or_disabled_action_button(
-    id: impl Into<gpui::ElementId> + Copy,
-    action: ResourceAction,
-    pending: Option<ResourceAction>,
-    button: Button,
-) -> Button {
-    if pending == Some(action) {
-        pending_action_button(id, action)
-    } else {
-        button.disabled(pending.is_some())
-    }
 }
 
 pub fn short_id(id: &str) -> &str {
@@ -148,6 +93,7 @@ pub(crate) mod volumes;
 pub(crate) mod welcome;
 
 pub use activity_log::render_activity_log_panel;
+pub(crate) use containers::LogViewerEntity;
 pub use containers::render_containers_panel;
 pub use engine_info::render_info_panel;
 pub use image_search::render_image_search_panel;

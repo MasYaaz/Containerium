@@ -38,9 +38,9 @@ use crate::state::ConnectionManagerEvent;
 use crate::ui::components::DetailTab;
 use crate::ui::components::terminal_view::TerminalEntity;
 use crate::ui::pages;
+use crate::ui::pages::LogViewerEntity;
 use crate::ui::pages::PanelTab;
 use crate::ui::pages::SelectedItem;
-use crate::ui::pages::containers::logs::LogViewerEntity;
 use crate::ui::pages::inspect::InspectTarget;
 use crate::ui::pages::inspect::InspectViewerEntity;
 use crate::ui::pages::welcome;
@@ -963,7 +963,7 @@ impl PodsApp {
                     });
                 };
                 match &self.selected_item {
-                    SelectedItem::Container(id) => pages::containers::details::render_detail(
+                    SelectedItem::Container(id) => pages::containers::render_detail(
                         client.clone(),
                         id,
                         self.details_tab,
@@ -983,7 +983,7 @@ impl PodsApp {
                         cx,
                     )
                     .into_any_element(),
-                    SelectedItem::Pod(id) => pages::pods::details::render_detail(
+                    SelectedItem::Pod(id) => pages::pods::render_detail(
                         client.clone(),
                         id,
                         self.details_tab,
@@ -993,7 +993,7 @@ impl PodsApp {
                         cx,
                     )
                     .into_any_element(),
-                    SelectedItem::Image(id) => pages::images::details::render_detail(
+                    SelectedItem::Image(id) => pages::images::render_detail(
                         client.clone(),
                         id,
                         self.details_tab,
@@ -1003,7 +1003,7 @@ impl PodsApp {
                         cx,
                     )
                     .into_any_element(),
-                    SelectedItem::Volume(name) => pages::volumes::details::render_detail(
+                    SelectedItem::Volume(name) => pages::volumes::render_detail(
                         client.clone(),
                         name,
                         self.details_tab,
